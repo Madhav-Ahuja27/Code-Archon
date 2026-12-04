@@ -222,7 +222,7 @@ def _import_symbol_aliases(node, language: str) -> dict[str, str]:
     }:
         return {}
     value = _text(node)
-    match = re.search(r"\\{([^{}]+)\\}\\s*from\\s*['\"]", value)
+    match = re.search(r"\{([^{}]+)\}\s*from\s*['\"]", value)
     if not match:
         return {}
     aliases: dict[str, str] = {}
@@ -230,8 +230,8 @@ def _import_symbol_aliases(node, language: str) -> dict[str, str]:
         item = specifier.strip()
         if not item:
             continue
-        item = re.sub(r"^type\\s+", "", item)
-        parts = re.split(r"\\s+as\\s+", item)
+        item = re.sub(r"^type\s+", "", item)
+        parts = re.split(r"\s+as\s+", item)
         exported = parts[0].strip()
         local = parts[-1].strip()
         if exported.isidentifier() and local.isidentifier():
