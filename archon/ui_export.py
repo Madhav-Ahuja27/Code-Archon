@@ -27,6 +27,14 @@ def _snippet(repo: Path, ref: str, ctx: int = 10):
     return {"path": rel, "start": a + 1, "hl": line, "lines": lines[a:line + ctx]}
 
 
+def _script_json(data) -> str:
+    """Serialize data safely for an inline HTML script element."""
+    return (json.dumps(data, default=str)
+            .replace("&", "\\u0026")
+            .replace("<", "\\u003c")
+            .replace(">", "\\u003e"))
+
+
 def _read_text(path: Path, limit: int = 500_000) -> str:
     try:
         return path.read_text(encoding="utf-8", errors="replace")[:limit] if path.is_file() else ""
@@ -309,14 +317,7 @@ def build_ui(store, parse_result, final, repo, goal, session, mode, out_path) ->
     html = (_UI / "template.html").read_text(encoding="utf-8")
     cy = _UI / "cytoscape.min.js"
     html = html.replace("/*__CYTOSCAPE__*/", cy.read_text(encoding="utf-8") if cy.exists() else "")
-    # Escape HTML-significant characters before embedding JSON in an executable script.
-    # This prevents repository source text (including </script> and <!--) from
-    # changing how the browser parses the surrounding HTML script element.
-    embedded_data = (json.dumps(data, default=str)
-                     .replace("&", "\\u0026")
-                     .replace("<", "\\u003c")
-                     .replace(">", "\\u003e"))
-    html = html.replace("/*__DATA__*/null", embedded_data)
+    html = html.replace("/*__DATA__*/null", _script_json(data))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
     return out
