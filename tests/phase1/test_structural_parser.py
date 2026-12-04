@@ -431,3 +431,26 @@ def test_javascript_named_import_aliases_are_preserved(monkeypatch):
         "startBoot": "boot",
         "shutdown": "shutdown",
     }
+
+
+def test_real_tsx_grammar_extracts_components_from_jsx_source():
+    """TSX files must use the TSX grammar rather than plain TypeScript."""
+    try:
+        from tree_sitter_language_pack import get_parser
+    except ImportError:
+        pytest.skip("optional tree-sitter-language-pack is not installed")
+
+    source = (
+        'import React from "react";\n'
+        'export function App() {\n'
+        '  return <main><span>Hello</span></main>;\n'
+        '}\n'
+    )
+    get_parser("tsx").parse(source.encode("utf-8"))
+    parsed = parse_structural_source(
+        path="src/App.tsx", language="TypeScript", source=source
+    )
+
+    assert parsed is not None, "TSX unexpectedly fell back to text indexing"
+    symbols, _ = parsed
+    assert any(symbol.name == "App" and symbol.kind == "function" for symbol in symbols)
