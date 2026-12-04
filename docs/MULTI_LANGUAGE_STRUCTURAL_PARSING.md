@@ -12,6 +12,9 @@ The current Tree-sitter adapters add structural extraction for:
 - Rust
 - JavaScript
 - TypeScript
+- Java
+- Kotlin
+- Go
 
 For these languages, the normalized symbol model can contain file, function,
 method, class, struct, enum, trait, impl, namespace, and module records where
@@ -44,7 +47,7 @@ repository. On a machine allowed to reach the grammar distribution service,
 pre-download the first language set:
 
 ```powershell
-python -c "from tree_sitter_language_pack import download; print(download(['c', 'cpp', 'cuda', 'rust', 'javascript', 'typescript']))"
+python -c "from tree_sitter_language_pack import download; print(download(['c', 'cpp', 'cuda', 'rust', 'javascript', 'typescript', 'java', 'kotlin', 'go']))"
 ```
 
 To inspect the local parser cache:
@@ -71,7 +74,7 @@ falls back to text indexing for that file.
 ## Validation
 
 The structural parser tests use a deterministic fake parser to validate
-nested declaration extraction, method ownership, imports, and call references
+nested declaration extraction, method ownership, imports, and call references across C++, JavaScript, Java, Kotlin, and Go
 without requiring network access or a downloaded grammar. Run:
 
 ```powershell
