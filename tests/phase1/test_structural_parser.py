@@ -282,13 +282,12 @@ def test_real_tree_sitter_grammar_extracts_representative_symbols(
 ):
     """Exercise a real grammar when its optional local cache is available."""
     try:
-        from tree_sitter_language_pack import get_parser, has_parser
+        from tree_sitter_language_pack import get_parser
     except ImportError:
         pytest.skip("optional tree-sitter-language-pack is not installed")
 
-    if not has_parser(grammar):
-        pytest.skip(f"Tree-sitter grammar '{grammar}' is not cached")
-
+    # get_parser is the authoritative availability check for this package
+    # version; initialize and parse directly so grammar errors are visible.
     # Parse once directly so grammar initialization/runtime errors are visible
     # instead of being silently converted into text-index fallback.
     get_parser(grammar).parse(source)
