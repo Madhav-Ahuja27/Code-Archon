@@ -248,37 +248,37 @@ import pytest
 
 
 @pytest.mark.parametrize(
-    "language,grammar,path,source,expected_names",
+    "language,grammar,path,source,expected_names,expected_bases",
     [
         (
             "C++", "cpp", "engine.cpp",
-            '#include "engine.hpp"\nclass Engine { public: void run() { boot(); } };',
-            {"Engine", "run"},
+            '#include "engine.hpp"\nclass Base {};\nclass Engine : public Base { public: void run() { boot(); } };',
+            {"Base", "Engine", "run"}, {"Base"},
         ),
         (
             "JavaScript", "javascript", "engine.js",
-            'import { boot } from "./boot.js";\nclass Engine { run() { boot(); } }\nfunction start() {}',
-            {"Engine", "run", "start"},
+            'import { boot } from "./boot.js";\nclass Base {}\nclass Engine extends Base { run() { boot(); } }\nfunction start() {}',
+            {"Base", "Engine", "run", "start"}, {"Base"},
         ),
         (
             "Java", "java", "Engine.java",
-            'import java.util.List;\nclass Engine { void run() { start(); } }',
-            {"Engine", "run"},
+            'import java.util.List;\nclass Base {}\nclass Engine extends Base implements Runnable { void run() { start(); } }',
+            {"Base", "Engine", "run"}, {"Base", "Runnable"},
         ),
         (
             "Kotlin", "kotlin", "Engine.kt",
-            'import kotlin.collections.List\nclass Engine { fun run() { start() } }',
-            {"Engine", "run"},
+            'import kotlin.collections.List\nopen class Base\nclass Engine : Base() { fun run() { start() } }',
+            {"Base", "Engine", "run"}, {"Base"},
         ),
         (
             "Go", "go", "engine.go",
             'package engine\nimport "fmt"\ntype Engine struct {}\nfunc (e Engine) Run() { fmt.Println("ok") }',
-            {"Engine", "Run"},
+            {"Engine", "Run"}, set(),
         ),
     ],
 )
 def test_real_tree_sitter_grammar_extracts_representative_symbols(
-    language, grammar, path, source, expected_names
+    language, grammar, path, source, expected_names, expected_bases
 ):
     """Exercise a real grammar when its optional local cache is available."""
     try:
@@ -293,10 +293,18 @@ def test_real_tree_sitter_grammar_extracts_representative_symbols(
     get_parser(grammar).parse(source.encode("utf-8"))
     parsed = parse_structural_source(path=path, language=language, source=source)
     assert parsed is not None, f"{language} unexpectedly fell back to text indexing"
-    symbols, _relationships = parsed
+    symbols, relationships = parsed
     actual_names = {symbol.name for symbol in symbols}
     assert expected_names <= actual_names, (
         f"{language}: expected {sorted(expected_names)}, got {sorted(actual_names)}"
+    )
+    actual_bases = {
+        relationship.target_name for relationship in relationships
+        if relationship.kind == "inherits"
+    }
+    assert expected_bases <= actual_bases, (
+        f"{language}: expected inheritance targets {sorted(expected_bases)}, "
+        f"got {sorted(actual_bases)}"
     )
 
 
