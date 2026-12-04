@@ -93,3 +93,29 @@ Then run the full suite:
 ```powershell
 python -m pytest -v
 ```
+
+## Cross-file resolution
+
+The ingestion pass now performs conservative repository-local resolution after
+structural extraction:
+
+- Relative JavaScript/TypeScript imports and C/C++ includes are matched to
+  indexed source files.
+- Package-style imports are normalized where their path maps unambiguously to
+  a repository file; Go files in the same directory are treated as one package.
+- Calls and inheritance references are linked only when exactly one matching
+  declaration is visible in the source file's own scope or imported files.
+- External dependencies, missing imports, and ambiguous targets remain
+  unresolved in the unified IR. No edge is created from a name match alone.
+- Python continues to use its existing AST and graph resolution path; this
+  pass does not alter Python resolution behavior.
+
+The resolver annotates successful references with a resolution reason in
+relationship metadata. Its summary is available as
+`parse_result.resolution_counts`.
+
+Validate it with:
+
+```powershell
+python -m pytest tests/phase1/test_cross_file_resolver.py tests/phase1/test_unified_symbols.py tests/phase1/test_unified_graph_dashboard.py -v
+```
