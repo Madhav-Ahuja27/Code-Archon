@@ -37,7 +37,7 @@ _IDENTIFIER_TYPES = {
 _CALL_TYPES = {"call_expression", "method_invocation"}
 _IMPORT_TYPES = {
     "preproc_include", "use_declaration", "import_declaration", "import_statement",
-    "import_header",
+    "import_header", "import_spec",
 }
 
 
@@ -218,8 +218,12 @@ def parse_structural_source(
 
     visit(root, file_id)
 
+    import_nodes = (
+        {"import_spec"} if language == "Go"
+        else _IMPORT_TYPES
+    )
     for node in _walk(root):
-        if node.type in _IMPORT_TYPES:
+        if node.type in import_nodes:
             imported = _import_name(node)
             if imported:
                 relationships.append(RelationshipRecord(
