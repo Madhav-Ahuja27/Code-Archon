@@ -1,0 +1,83 @@
+# Multi-language structural parsing
+
+## Scope of this milestone
+
+Python continues to use the existing `ast_parser.py` pipeline unchanged.
+
+The first Tree-sitter adapters add structural extraction for:
+
+- C
+- C++
+- CUDA
+- Rust
+
+For these languages, the normalized symbol model can contain file, function,
+method, class, struct, enum, trait, impl, namespace, and module records where
+the grammar exposes those declarations. It also extracts include/use imports
+and function-call references. A call is linked to a graph node only when a
+same-file declaration name is unambiguous; unresolved references remain in the
+IR rather than being guessed into graph edges.
+
+Other non-Python languages continue to receive the existing line-ranged text
+indexing until their structural adapters are implemented. This is intentional:
+a text-indexed file must not be represented as though it had AST-level
+understanding.
+
+## Optional dependency
+
+Tree-sitter support is optional so the base Code-Archon install and the Python
+pipeline do not depend on native grammar packages.
+
+Install the extra in the project environment:
+
+```powershell
+python -m pip install -e ".[structural]"
+```
+
+## Prepare grammars
+
+The ingestion path checks whether a grammar is already available locally. It
+does not download grammars or make network requests while scanning a
+repository. On a machine allowed to reach the grammar distribution service,
+pre-download the first language set:
+
+```powershell
+python -c "from tree_sitter_language_pack import download; print(download(['c', 'cpp', 'cuda', 'rust']))"
+```
+
+To inspect the local parser cache:
+
+```powershell
+python -c "from tree_sitter_language_pack import cache_dir; print(cache_dir())"
+```
+
+For an offline machine, transfer the package wheel(s) and the compatible
+Tree-sitter grammar cache from a machine with the same operating system and
+architecture. Keep the cache at the resolved location reported by
+`cache_dir()`. If the package or grammar is unavailable, ingestion safely
+falls back to text indexing for that file.
+
+## Provenance and confidence
+
+- Python symbols retain `extraction_method=python_ast`.
+- Non-Python syntax-derived symbols use `tree_sitter`; files with syntax errors
+  are marked `tree_sitter_partial` with reduced confidence.
+- Files without a locally available supported grammar retain
+  `extraction_method=text_index` and `structural_parse=false`.
+- Source paths and line ranges are preserved for dashboard navigation.
+
+## Validation
+
+The structural parser tests use a deterministic fake parser to validate
+nested declaration extraction, method ownership, imports, and call references
+without requiring network access or a downloaded grammar. Run:
+
+```powershell
+python -m pytest tests/phase1/test_structural_parser.py tests/phase1/test_multi_language.py tests/phase1/test_unified_symbols.py tests/phase1/test_unified_graph_dashboard.py -v
+```
+
+Then run the full suite:
+
+```powershell
+python -m pytest -v
+```
