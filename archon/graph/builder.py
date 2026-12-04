@@ -119,6 +119,54 @@ def build_graph(parse_result, store) -> dict[str, int]:
             if len(pick) == 1:
                 edge(cls.id, pick[0].id, "INHERITS", heuristic=True)
 
+    # ── Language-neutral symbols (non-Python adapters) ───────────────────────
+    # Python keeps its established Module/Class/Function graph path above.
+    # Other languages enter through the normalized IR, with extraction metadata
+    # retained so text-only inventory is never mistaken for parsed structure.
+    unified = getattr(parse_result, "unified", None)
+    unified_symbols = list(getattr(unified, "symbols", []) or [])
+    unified_ids: set[str] = set()
+    for symbol in unified_symbols:
+        if symbol.language == "Python":
+            continue
+        if symbol.kind == "file":
+            label = "SourceFile"
+            counts["source_files"] += 1
+        else:
+            label = "Symbol"
+            counts["symbols"] += 1
+        props = {
+            "name": symbol.name,
+            "kind": symbol.kind,
+            "language": symbol.language,
+            "path": symbol.path,
+            "line_start": symbol.line_start,
+            "line_end": symbol.line_end,
+            "extraction_method": symbol.extraction_method,
+            "extraction_confidence": symbol.confidence,
+            **dict(symbol.metadata or {}),
+        }
+        store.upsert_node(GraphNode(
+            id=symbol.id, label=label, properties=props,
+            confidence=symbol.confidence,
+            provenance=f"{symbol.path}:{symbol.line_start}",
+        ))
+        unified_ids.add(symbol.id)
+
+    # Only emit explicit, resolved relationships whose endpoints are present.
+    # Unresolved names stay in the IR and are not guessed into graph edges.
+    relation_names = {
+        "contains": "CONTAINS", "calls": "CALLS",
+        "imports": "IMPORTS", "inherits": "INHERITS",
+    }
+    for relationship in getattr(unified, "relationships", []) or []:
+        rel = relation_names.get(relationship.kind)
+        if (rel and relationship.target_id
+                and relationship.source_id in unified_ids
+                and relationship.target_id in unified_ids):
+            edge(relationship.source_id, relationship.target_id, rel,
+                 heuristic=relationship.confidence < 1.0)
+
     # ── CALLS ────────────────────────────────────────────────────────────────
     fns_by_name: dict[str, list] = defaultdict(list)
     for fn in parse_result.functions:
