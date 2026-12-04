@@ -298,3 +298,92 @@ def test_real_tree_sitter_grammar_extracts_representative_symbols(
     assert expected_names <= actual_names, (
         f"{language}: expected {sorted(expected_names)}, got {sorted(actual_names)}"
     )
+
+
+def test_cpp_class_extraction_emits_inherits_relationship(monkeypatch):
+    base = FakeNode("type_identifier", "Base")
+    clause = FakeNode("base_class_clause", children=[
+        FakeNode("access_specifier", "public"), base,
+    ])
+    name = FakeNode("type_identifier", "Child")
+    cls = FakeNode(
+        "class_specifier", children=[name, clause],
+        fields={"name": name}, start=1, end=4,
+    )
+    _install_fake_parser(monkeypatch, "cpp", FakeNode("translation_unit", children=[cls]))
+    parsed = parse_structural_source(path="child.cpp", language="C++", source="class Child : public Base {}")
+    assert parsed is not None
+    symbols, relationships = parsed
+    child = next(symbol for symbol in symbols if symbol.name == "Child")
+    assert any(r.kind == "inherits" and r.source_id == child.id and r.target_name == "Base"
+               for r in relationships)
+
+
+def test_java_class_extraction_emits_extends_and_implements(monkeypatch):
+    superclass = FakeNode("superclass", children=[FakeNode("type_identifier", "Base")])
+    interfaces = FakeNode("super_interfaces", children=[
+        FakeNode("type_list", children=[FakeNode("type_identifier", "Runnable")])
+    ])
+    name = FakeNode("identifier", "Child")
+    cls = FakeNode(
+        "class_declaration", children=[name, superclass, interfaces],
+        fields={"name": name, "superclass": superclass, "interfaces": interfaces},
+        start=1, end=5,
+    )
+    _install_fake_parser(monkeypatch, "java", FakeNode("program", children=[cls]))
+    parsed = parse_structural_source(path="Child.java", language="Java", source="class Child extends Base implements Runnable {}")
+    assert parsed is not None
+    symbols, relationships = parsed
+    child = next(symbol for symbol in symbols if symbol.name == "Child")
+    targets = {r.target_name for r in relationships if r.kind == "inherits" and r.source_id == child.id}
+    assert targets == {"Base", "Runnable"}
+
+
+def test_typescript_class_extraction_emits_extends_and_implements(monkeypatch):
+    heritage = FakeNode("class_heritage", children=[
+        FakeNode("extends_clause", children=[FakeNode("identifier", "Base")]),
+        FakeNode("implements_clause", children=[FakeNode("type_identifier", "Runnable")]),
+    ])
+    name = FakeNode("type_identifier", "Child")
+    cls = FakeNode("class_declaration", children=[name, heritage],
+                   fields={"name": name}, start=1, end=5)
+    _install_fake_parser(monkeypatch, "typescript", FakeNode("program", children=[cls]))
+    parsed = parse_structural_source(path="child.ts", language="TypeScript", source="class Child extends Base implements Runnable {}")
+    assert parsed is not None
+    symbols, relationships = parsed
+    child = next(symbol for symbol in symbols if symbol.name == "Child")
+    targets = {r.target_name for r in relationships if r.kind == "inherits" and r.source_id == child.id}
+    assert targets == {"Base", "Runnable"}
+
+
+def test_kotlin_class_extraction_emits_delegation_relationship(monkeypatch):
+    delegation = FakeNode("delegation_specifier", children=[
+        FakeNode("user_type", children=[FakeNode("type_identifier", "Base")])
+    ])
+    delegations = FakeNode("delegation_specifiers", children=[delegation])
+    name = FakeNode("simple_identifier", "Child")
+    cls = FakeNode("class_declaration", children=[name, delegations],
+                   fields={"name": name}, start=1, end=4)
+    _install_fake_parser(monkeypatch, "kotlin", FakeNode("kotlin_file", children=[cls]))
+    parsed = parse_structural_source(path="Child.kt", language="Kotlin", source="class Child : Base()")
+    assert parsed is not None
+    symbols, relationships = parsed
+    child = next(symbol for symbol in symbols if symbol.name == "Child")
+    assert any(r.kind == "inherits" and r.source_id == child.id and r.target_name == "Base"
+               for r in relationships)
+
+
+def test_rust_trait_impl_emits_inherits_relationship(monkeypatch):
+    concrete = FakeNode("type_identifier", "Concrete")
+    trait = FakeNode("type_identifier", "Displayable")
+    impl = FakeNode(
+        "impl_item", children=[trait, concrete],
+        fields={"trait": trait, "type": concrete}, start=1, end=4,
+    )
+    _install_fake_parser(monkeypatch, "rust", FakeNode("source_file", children=[impl]))
+    parsed = parse_structural_source(path="impl.rs", language="Rust", source="impl Displayable for Concrete {}")
+    assert parsed is not None
+    symbols, relationships = parsed
+    implementation = next(symbol for symbol in symbols if symbol.kind == "impl")
+    assert any(r.kind == "inherits" and r.source_id == implementation.id
+               and r.target_name == "Displayable" for r in relationships)
