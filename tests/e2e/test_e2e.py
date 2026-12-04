@@ -10,7 +10,6 @@ Gate: pipeline test passes + eval metrics met.
 
 from __future__ import annotations
 
-import socket
 from pathlib import Path
 
 import pytest
@@ -54,7 +53,7 @@ def _groq_reachable() -> bool:
         from groq import Groq
         client = Groq(api_key=cfg.groq_api_key)
         client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model=cfg.llm_model,
             messages=[{"role": "user", "content": "ping"}],
             max_tokens=1,
         )
