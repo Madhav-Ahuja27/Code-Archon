@@ -290,7 +290,7 @@ def test_real_tree_sitter_grammar_extracts_representative_symbols(
     # version; initialize and parse directly so grammar errors are visible.
     # Parse once directly so grammar initialization/runtime errors are visible
     # instead of being silently converted into text-index fallback.
-    get_parser(grammar).parse(source)
+    get_parser(grammar).parse(source.encode("utf-8"))
     parsed = parse_structural_source(path=path, language=language, source=source)
     assert parsed is not None, f"{language} unexpectedly fell back to text indexing"
     symbols, _relationships = parsed
