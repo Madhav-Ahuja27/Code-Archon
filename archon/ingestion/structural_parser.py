@@ -156,6 +156,57 @@ def _import_name(node) -> str | None:
     return value or None
 
 
+def _inheritance_targets(node, language: str) -> list[str]:
+    """Extract syntactic base/trait references for supported grammars.
+
+    Avoid inferring inheritance from arbitrary type mentions. Languages
+    without a supported inheritance construct return no targets.
+    """
+    targets: list[str] = []
+
+    def add(value: str | None) -> None:
+        if value and value not in targets:
+            targets.append(value.split("<", 1)[0].strip())
+
+    if language in {"C++", "C/C++", "CUDA"}:
+        for branch in _walk(node):
+            if branch.type == "base_class_clause":
+                for child in branch.children:
+                    if child.type in _IDENTIFIER_TYPES:
+                        add(_text(child).strip())
+                    elif child.type in {"type_identifier", "qualified_identifier", "template_type"}:
+                        add(_first_identifier(child))
+    elif language == "Java":
+        for field in ("superclass", "interfaces", "extends_interfaces"):
+            value = node.child_by_field_name(field)
+            if value is None:
+                continue
+            if field == "superclass":
+                add(_first_identifier(value))
+            else:
+                for branch in _walk(value):
+                    if branch.type in {"type_identifier", "scoped_type_identifier"}:
+                        add(_first_identifier(branch))
+    elif language in {"JavaScript", "TypeScript"}:
+        for branch in _walk(node):
+            if branch.type in {"extends_clause", "implements_clause", "extends_type_clause", "implements_type_clause"}:
+                # Ignore type arguments; only direct clause references are used.
+                for child in branch.children:
+                    if child.type in _IDENTIFIER_TYPES:
+                        add(_text(child).strip())
+                    elif child.type in {"generic_type", "nested_type_identifier", "type_identifier"}:
+                        add(_first_identifier(child))
+    elif language == "Kotlin":
+        for branch in _walk(node):
+            if branch.type == "delegation_specifier":
+                add(_first_identifier(branch))
+    elif language == "Rust" and node.type == "impl_item":
+        # For impl Trait for ConcreteType, the impl record points to Trait.
+        add(_first_identifier(node.child_by_field_name("trait")))
+
+    return [target for target in targets if target]
+
+
 def parse_structural_source(
     *, path: str, language: str, source: str
 ) -> tuple[list[SymbolRecord], list[RelationshipRecord]] | None:
@@ -213,6 +264,14 @@ def parse_structural_source(
                     source_id=parent_id, target_id=symbol_id, kind="contains",
                     extraction_method="tree_sitter", confidence=record.confidence,
                 ))
+                if kind in {"class", "interface", "struct", "trait", "impl"}:
+                    for base_name in _inheritance_targets(node, language):
+                        relationships.append(RelationshipRecord(
+                            source_id=symbol_id, target_name=base_name,
+                            kind="inherits", extraction_method="tree_sitter",
+                            confidence=0.75 if root.has_error else 0.9,
+                            metadata={"syntax_node": node.type},
+                        ))
                 current_parent, current_kind = symbol_id, kind
 
                 def collect_calls(branch) -> None:
