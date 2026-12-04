@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-SymbolKind = Literal["file", "class", "function", "method", "struct", "interface", "enum"]
+SymbolKind = Literal["file", "class", "function", "method", "struct", "interface", "enum", "trait", "impl", "namespace", "module"]
 RelationshipKind = Literal["contains", "calls", "imports", "inherits"]
 
 
