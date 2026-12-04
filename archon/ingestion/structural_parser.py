@@ -243,7 +243,13 @@ def parse_structural_source(
     *, path: str, language: str, source: str
 ) -> tuple[list[SymbolRecord], list[RelationshipRecord]] | None:
     """Parse one supported source file; None means use text-only indexing."""
-    grammar = GRAMMARS.get(language)
+    # TSX has a distinct Tree-sitter grammar from plain TypeScript. Select it
+    # by extension so JSX syntax does not force otherwise-parseable files into
+    # text-only fallback.
+    grammar = (
+        "tsx" if language == "TypeScript" and path.lower().endswith(".tsx")
+        else GRAMMARS.get(language)
+    )
     declarations = _DECLARATIONS.get(language)
     if grammar is None or declarations is None:
         return None
