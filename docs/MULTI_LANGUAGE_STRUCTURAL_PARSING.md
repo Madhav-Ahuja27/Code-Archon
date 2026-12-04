@@ -103,12 +103,17 @@ structural extraction:
   indexed source files.
 - Package-style imports are normalized where their path maps unambiguously to
   a repository file; Go files in the same directory are treated as one package.
-- Calls are linked only when exactly one matching function or method is visible
-  in the source file's own scope or imported files. The resolver also supports
-  inheritance records when an adapter supplies them; non-Python inheritance
-  extraction is a follow-up parser enhancement.
+- Calls and inheritance references are linked only when exactly one matching
+  declaration is visible in the source file's own scope or imported files.
+- Structural inheritance extraction now covers C++ base classes, Java
+  superclass/interfaces, TypeScript extends/implements clauses, Kotlin
+  delegation supertypes, and Rust trait implementations. Rust trait
+  implementations are represented as an INHERITS edge from the impl record to
+  the trait; Go embedding is not treated as inheritance.
 - External dependencies, missing imports, and ambiguous targets remain
   unresolved in the unified IR. No edge is created from a name match alone.
+  Inheritance extraction is syntax-specific and conservative; unsupported
+  language constructs remain unresolved rather than being guessed.
 - Python continues to use its existing AST and graph resolution path; this
   pass does not alter Python resolution behavior.
 
