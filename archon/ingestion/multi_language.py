@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 from archon.ingestion.ast_parser import parse_repository
 from archon.ingestion.symbols import normalize_parse_result
+from archon.ingestion.structural_parser import parse_structural_source
 
 log = logging.getLogger(__name__)
 
@@ -118,4 +119,24 @@ def parse_multilanguage_repository(repo_root: Path):
         python_file_count=len(parsed.modules),
     )
     combined.unified = normalize_parse_result(combined)
+
+    # Structural parsing is additive and optional. When a cached Tree-sitter
+    # grammar is available, replace only that file's text-only IR record with
+    # syntax-derived declarations and relationships. Python remains untouched.
+    for source in source_files:
+        parsed_structure = parse_structural_source(
+            path=source["path"],
+            language=source["language"],
+            source="\n".join(source["lines"]),
+        )
+        if parsed_structure is None:
+            continue
+        structural_symbols, structural_relationships = parsed_structure
+        file_id = source["id"]
+        combined.unified.symbols = [
+            symbol for symbol in combined.unified.symbols if symbol.id != file_id
+        ]
+        combined.unified.symbols.extend(structural_symbols)
+        combined.unified.relationships.extend(structural_relationships)
+
     return combined
