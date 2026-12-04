@@ -1,0 +1,118 @@
+"""Additive multi-language source discovery for mixed-language repositories.
+
+Python remains parsed by the existing AST pipeline. Other supported source files
+are indexed as line-ranged source chunks; this deliberately avoids pretending
+that generic text indexing is equivalent to language-specific AST analysis.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections import Counter
+from pathlib import Path
+from types import SimpleNamespace
+
+from archon.ingestion.ast_parser import parse_repository
+
+log = logging.getLogger(__name__)
+
+LANGUAGE_EXTENSIONS = {
+    ".rs": "Rust",
+    ".c": "C",
+    ".h": "C/C++",
+    ".cc": "C++",
+    ".cpp": "C++",
+    ".cxx": "C++",
+    ".hh": "C++",
+    ".hpp": "C++",
+    ".hxx": "C++",
+    ".cu": "CUDA",
+    ".cuh": "CUDA",
+    ".js": "JavaScript",
+    ".jsx": "JavaScript",
+    ".mjs": "JavaScript",
+    ".cjs": "JavaScript",
+    ".ts": "TypeScript",
+    ".tsx": "TypeScript",
+    ".go": "Go",
+    ".java": "Java",
+    ".kt": "Kotlin",
+    ".kts": "Kotlin",
+    ".swift": "Swift",
+    ".cs": "C#",
+    ".php": "PHP",
+    ".rb": "Ruby",
+    ".scala": "Scala",
+    ".sh": "Shell",
+    ".bash": "Shell",
+    ".lua": "Lua",
+    ".ex": "Elixir",
+    ".exs": "Elixir",
+    ".hs": "Haskell",
+    ".ml": "OCaml",
+    ".m": "Objective-C",
+    ".mm": "Objective-C++",
+}
+
+SKIP_DIRS = {
+    ".git", ".hg", ".svn", ".venv", "venv", "__pycache__", "node_modules",
+    "build", "dist", "target", "out", ".tox", ".mypy_cache", ".pytest_cache",
+    ".next", ".turbo", "vendor", "third_party", "third-party",
+    "site-packages", "coverage", ".idea", ".vscode",
+}
+MAX_FILE_BYTES = 1_000_000
+CHUNK_LINES = 160
+
+
+def _is_skipped(path: Path) -> bool:
+    return any(part in SKIP_DIRS for part in path.parts)
+
+
+def _read_source(path: Path) -> list[str] | None:
+    try:
+        if path.stat().st_size > MAX_FILE_BYTES:
+            return None
+        raw = path.read_bytes()
+        if b"\x00" in raw:
+            return None
+        return raw.decode("utf-8-sig").splitlines()
+    except (OSError, UnicodeError):
+        return None
+
+
+def parse_multilanguage_repository(repo_root: Path):
+    """Return the unchanged Python parse result plus generic source-file records."""
+    root = Path(repo_root).resolve()
+    parsed = parse_repository(root)
+    source_files = []
+    language_counts = Counter()
+
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or _is_skipped(path.relative_to(root)):
+            continue
+        language = LANGUAGE_EXTENSIONS.get(path.suffix.lower())
+        if not language or path.suffix.lower() == ".py":
+            continue
+        lines = _read_source(path)
+        if lines is None:
+            continue
+        rel = path.relative_to(root).as_posix()
+        language_counts[language] += 1
+        source_files.append({
+            "id": f"{rel}::source",
+            "path": rel,
+            "language": language,
+            "line_count": len(lines),
+            "lines": lines,
+        })
+
+    # SimpleNamespace keeps every existing ParseResult attribute and model intact.
+    return SimpleNamespace(
+        modules=parsed.modules,
+        classes=parsed.classes,
+        functions=parsed.functions,
+        errors=parsed.errors,
+        source_files=source_files,
+        language_counts=dict(language_counts),
+        python_file_count=len(parsed.modules),
+    )
