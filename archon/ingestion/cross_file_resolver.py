@@ -116,6 +116,7 @@ def resolve_unified_relationships(unified: UnifiedParseResult) -> dict[str, int]
     }
     known_paths = {symbol.path for symbol in files.values()}
     imports_by_file: dict[str, set[str]] = defaultdict(set)
+    aliases_by_file: dict[str, dict[str, dict[str, str]]] = defaultdict(dict)
     counts = {"imports": 0, "calls": 0, "inherits": 0, "ambiguous": 0}
 
     for relationship in unified.relationships:
@@ -133,6 +134,12 @@ def resolve_unified_relationships(unified: UnifiedParseResult) -> dict[str, int]
             relationship.target_id = target_file.id
             relationship.metadata["resolution"] = "unique_repository_import"
             imports_by_file[source_file.id].add(target_file.id)
+            aliases = relationship.metadata.get("symbol_aliases", {})
+            if isinstance(aliases, dict) and aliases:
+                aliases_by_file[source_file.id][target_file.id] = {
+                    str(local): str(exported) for local, exported in aliases.items()
+                    if local and exported
+                }
             counts["imports"] += 1
         elif len(candidates) > 1:
             counts["ambiguous"] += 1
@@ -165,9 +172,14 @@ def resolve_unified_relationships(unified: UnifiedParseResult) -> dict[str, int]
 
         candidates = []
         for file_id in visible_files:
+            requested_name = relationship.target_name.split(".")[-1]
+            if file_id != owner.id:
+                requested_name = aliases_by_file.get(owner.id, {}).get(
+                    file_id, {}
+                ).get(requested_name, requested_name)
             candidates.extend(
                 symbol for symbol in symbols_by_file_name.get(
-                    (file_id, relationship.target_name.split(".")[-1]), []
+                    (file_id, requested_name), []
                 )
                 if symbol.kind in allowed and symbol.id != source.id
             )
