@@ -90,7 +90,7 @@ def _call_name(node) -> str | None:
 def _import_name(node) -> str | None:
     source = node.child_by_field_name("source")
     if source is not None:
-        return _text(source).strip().strip('"\\'') or None
+        return _text(source).strip().strip('"').strip("'") or None
     value = _text(node).strip()
     if node.type == "preproc_include":
         value = value.removeprefix("#include").strip()
