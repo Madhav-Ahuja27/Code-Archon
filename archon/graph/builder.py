@@ -125,10 +125,12 @@ def build_graph(parse_result, store) -> dict[str, int]:
     # retained so text-only inventory is never mistaken for parsed structure.
     unified = getattr(parse_result, "unified", None)
     unified_symbols = list(getattr(unified, "symbols", []) or [])
-    unified_ids: set[str] = set()
+    unified_ids: set[str] = {symbol.id for symbol in unified_symbols}
+    non_python_ids: set[str] = set()
     for symbol in unified_symbols:
         if symbol.language == "Python":
             continue
+        non_python_ids.add(symbol.id)
         if symbol.kind == "file":
             label = "SourceFile"
             counts["source_files"] += 1
@@ -151,7 +153,6 @@ def build_graph(parse_result, store) -> dict[str, int]:
             confidence=symbol.confidence,
             provenance=f"{symbol.path}:{symbol.line_start}",
         ))
-        unified_ids.add(symbol.id)
 
     # Only emit explicit, resolved relationships whose endpoints are present.
     # Unresolved names stay in the IR and are not guessed into graph edges.
@@ -162,7 +163,7 @@ def build_graph(parse_result, store) -> dict[str, int]:
     for relationship in getattr(unified, "relationships", []) or []:
         rel = relation_names.get(relationship.kind)
         if (rel and relationship.target_id
-                and relationship.source_id in unified_ids
+                and relationship.source_id in non_python_ids
                 and relationship.target_id in unified_ids):
             edge(relationship.source_id, relationship.target_id, rel,
                  heuristic=relationship.confidence < 1.0)
