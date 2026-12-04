@@ -443,3 +443,35 @@ def test_retrieval_evidence_not_crowded_out_by_tests(tmp_path):
     retrieval = [e for e in ev if e.tool == "retrieval"]
     assert any(e.source.startswith("lib.py:") for e in retrieval), [e.source for e in retrieval]
     assert not any(e.source.startswith("tests/") for e in retrieval)
+
+# ── multi-language provenance ────────────────────────────────────────────────
+
+@pytest.mark.parametrize("source", [
+    "router.go:42",
+    "routes.ts:18",
+    "component.tsx:25",
+    "handler.rs:31",
+    "Controller.java:14",
+    "main.cpp:9",
+    "service.kt:22",
+    "worker.py:10",
+])
+def test_gate_accepts_supported_language_citations(source):
+    evidence = [(source, "Relevant source code")]
+    result = check_claim_grounded(
+        f"Implementation is in {source}.",
+        evidence,
+        require_citation=True,
+    )
+    assert result.status == FilterStatus.PASSES
+    assert source in result.provenance_found
+
+
+def test_gate_still_rejects_unseen_multilanguage_citation():
+    evidence = [("router.go:42", "func RegisterRoutes()")]
+    result = check_claim_grounded(
+        "Implementation is in router.go:99.",
+        evidence,
+        require_citation=True,
+    )
+    assert result.status == FilterStatus.HALLUCINATED
