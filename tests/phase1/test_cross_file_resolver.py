@@ -110,3 +110,40 @@ def test_resolves_go_sibling_package_call_without_import():
     resolve_unified_relationships(parsed)
 
     assert call.target_id == boot.id
+
+
+
+def test_resolves_inheritance_from_an_imported_file():
+    from archon.ingestion.symbols import SymbolRecord
+
+    child_file = _file("src/child.js")
+    base_file = _file("src/base.js")
+    child = SymbolRecord(
+        id="src/child.js::Child@L1", kind="class", name="Child",
+        language="JavaScript", path="src/child.js", line_start=1, line_end=3,
+        extraction_method="tree_sitter", parent_id=child_file.id,
+    )
+    base = SymbolRecord(
+        id="src/base.js::Base@L1", kind="class", name="Base",
+        language="JavaScript", path="src/base.js", line_start=1, line_end=2,
+        extraction_method="tree_sitter", parent_id=base_file.id,
+    )
+    imported = RelationshipRecord(
+        source_id=child_file.id, kind="imports", target_name="./base.js",
+        extraction_method="tree_sitter",
+    )
+    inherits = RelationshipRecord(
+        source_id=child.id, kind="inherits", target_name="Base",
+        extraction_method="tree_sitter",
+    )
+    parsed = UnifiedParseResult(
+        symbols=[child_file, base_file, child, base],
+        relationships=[imported, inherits],
+    )
+
+    counts = resolve_unified_relationships(parsed)
+
+    assert imported.target_id == base_file.id
+    assert inherits.target_id == base.id
+    assert inherits.metadata["resolution"] == "unique_import_scope"
+    assert counts["inherits"] == 1
