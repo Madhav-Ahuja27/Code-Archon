@@ -189,7 +189,14 @@ def _inheritance_targets(node, language: str) -> list[str]:
                         add(_first_identifier(branch))
     elif language in {"JavaScript", "TypeScript"}:
         for branch in _walk(node):
-            if branch.type in {"extends_clause", "implements_clause", "extends_type_clause", "implements_type_clause"}:
+            if branch.type == "class_heritage":
+                # The JavaScript grammar represents "extends Base" directly
+                # as class_heritage -> extends + identifier. TypeScript may
+                # instead nest extends_clause/implements_clause nodes here.
+                for child in branch.children:
+                    if child.type in _IDENTIFIER_TYPES:
+                        add(_text(child).strip())
+            elif branch.type in {"extends_clause", "implements_clause", "extends_type_clause", "implements_type_clause"}:
                 # Ignore type arguments; only direct clause references are used.
                 for child in branch.children:
                     if child.type in _IDENTIFIER_TYPES:
