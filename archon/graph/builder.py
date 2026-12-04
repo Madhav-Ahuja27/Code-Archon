@@ -45,7 +45,7 @@ def _build_module_index(module_ids: list[str]) -> dict[str, list[str]]:
 
 
 def _resolve_import(name: str, idx: dict[str, list[str]], self_id: str) -> str | None:
-    """Resolve an imported dotted name to a repo module. Longest prefix wins;
+    """Resolve an imported dotted name to a repo module. Longest prefix wins,
     only unique matches are accepted."""
     parts = name.split(".")
     for end in range(len(parts), 0, -1):
@@ -53,7 +53,7 @@ def _resolve_import(name: str, idx: dict[str, list[str]], self_id: str) -> str |
         if len(cands) == 1:
             return cands[0]
         if len(cands) > 1:
-            return None     # ambiguous -> skip
+            return None
     return None
 
 
@@ -125,12 +125,17 @@ def build_graph(parse_result, store) -> dict[str, int]:
     # retained so text-only inventory is never mistaken for parsed structure.
     unified = getattr(parse_result, "unified", None)
     unified_symbols = list(getattr(unified, "symbols", []) or [])
-    unified_ids: set[str] = {symbol.id for symbol in unified_symbols}
+    graph_ids = {
+        symbol.id: (symbol.path if symbol.language != "Python" and symbol.kind == "file" else symbol.id)
+        for symbol in unified_symbols
+    }
+    unified_ids: set[str] = set(graph_ids.values())
     non_python_ids: set[str] = set()
     for symbol in unified_symbols:
         if symbol.language == "Python":
             continue
-        non_python_ids.add(symbol.id)
+        graph_id = graph_ids[symbol.id]
+        non_python_ids.add(graph_id)
         if symbol.kind == "file":
             label = "SourceFile"
             counts["source_files"] += 1
@@ -149,7 +154,7 @@ def build_graph(parse_result, store) -> dict[str, int]:
             **dict(symbol.metadata or {}),
         }
         store.upsert_node(GraphNode(
-            id=symbol.id, label=label, properties=props,
+            id=graph_id, label=label, properties=props,
             confidence=symbol.confidence,
             provenance=f"{symbol.path}:{symbol.line_start}",
         ))
@@ -162,10 +167,12 @@ def build_graph(parse_result, store) -> dict[str, int]:
     }
     for relationship in getattr(unified, "relationships", []) or []:
         rel = relation_names.get(relationship.kind)
-        if (rel and relationship.target_id
-                and relationship.source_id in non_python_ids
-                and relationship.target_id in unified_ids):
-            edge(relationship.source_id, relationship.target_id, rel,
+        source_id = graph_ids.get(relationship.source_id, relationship.source_id)
+        target_id = graph_ids.get(relationship.target_id, relationship.target_id)
+        if (rel and target_id
+                and source_id in non_python_ids
+                and target_id in unified_ids):
+            edge(source_id, target_id, rel,
                  heuristic=relationship.confidence < 1.0)
 
     # ── CALLS ────────────────────────────────────────────────────────────────
