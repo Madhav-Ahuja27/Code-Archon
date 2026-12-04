@@ -19,10 +19,23 @@ from archon.agent.loop import (
     node_plan,
     node_verify,
     route_after_verify,
+    _SYNTH_SYSTEM,
+    _TERMS_SYSTEM,
+    _VERIFY_SYSTEM,
 )
 from archon.agent.harness import Harness, HarnessConfig, ToolNotPermittedError
 from archon.goal_analyzer import GoalAnalyzer, InvestigationGoal
 from archon.graph.neo4j_client import make_graph_store
+
+
+def test_agent_prompts_are_language_agnostic_and_allow_supported_partial_answers():
+    prompts = (_SYNTH_SYSTEM + _TERMS_SYSTEM + _VERIFY_SYSTEM).lower()
+    assert "legacy python repository" not in prompts
+    assert "python codebase" not in prompts
+    assert "multiple programming languages" in prompts
+    assert "strongest conclusion the evidence supports" in _SYNTH_SYSTEM
+    assert "central factual conclusion" in _VERIFY_SYSTEM
+    assert "minor omissions" in _VERIFY_SYSTEM
 
 
 # ── Test 1: GoalAnalyzer parses free text → InvestigationGoal ────────────────
