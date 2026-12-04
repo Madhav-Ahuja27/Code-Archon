@@ -81,10 +81,17 @@ def _field_identifier(node, *fields: str) -> str | None:
 
 def _declaration_kind(node, declarations: dict[str, str]) -> str | None:
     kind = declarations.get(node.type)
-    if kind == "struct" and node.type == "type_spec":
+    if node.type == "type_spec":
+        # Go's type_spec represents structs, interfaces, aliases, and named
+        # primitive types. Only emit structural kinds we can identify safely.
         type_node = node.child_by_field_name("type")
-        if type_node is not None and type_node.type == "interface_type":
+        if type_node is None:
+            return None
+        if type_node.type == "struct_type":
+            return "struct"
+        if type_node.type == "interface_type":
             return "interface"
+        return None
     return kind
 
 
