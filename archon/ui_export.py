@@ -313,11 +313,11 @@ def build_ui(store, parse_result, final, repo, goal, session, mode, out_path) ->
     # This prevents repository source text (including </script> and <!--) from
     # changing how the browser parses the surrounding HTML script element.
     embedded_data = (json.dumps(data, default=str)
-                     .replace("&", "\\\\u0026")
-                     .replace("<", "\\\\u003c")
-                     .replace(">", "\\\\u003e")
-                     .replace("\\u2028", "\\\\u2028")
-                     .replace("\\u2029", "\\\\u2029"))
+                     .replace("&", "\\u0026")
+                     .replace("<", "\\u003c")
+                     .replace(">", "\\u003e")
+                     .replace("\\u2028", "\\u2028")
+                     .replace("\\u2029", "\\u2029"))
     html = html.replace("/*__DATA__*/null", embedded_data)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
