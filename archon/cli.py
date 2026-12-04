@@ -48,7 +48,7 @@ def investigate(
     use_llm: bool = typer.Option(True, "--llm/--no-llm",
                                   help="Use LLM (Groq) or keyword-only mode"),
 ):
-    """Run a full investigation on a Python repository."""
+    """Run a full investigation on a mixed-language source repository."""
     if not repo.exists():
         console.print(f"[red]Repo not found: {repo}[/red]")
         raise typer.Exit(1)
@@ -62,7 +62,7 @@ def investigate(
     ))
 
     # ── Phase 1: Parse repo ──────────────────────────────────────────────────
-    from archon.ingestion.ast_parser import parse_repository
+    from archon.ingestion.multi_language import parse_multilanguage_repository
     from archon.graph.neo4j_client import make_graph_store, GraphNode
     from archon.graph.network_graph import ArchonGraph
     from archon.retrieval.bm25 import BM25Index
@@ -78,16 +78,22 @@ def investigate(
 
         # Parse
         t = prog.add_task("Parsing repository...")
-        parse_result = parse_repository(repo)
+        parse_result = parse_multilanguage_repository(repo)
         prog.update(t, description=(
-            f"Parsed {len(parse_result.modules)} modules, "
-            f"{len(parse_result.functions)} functions"
+            f"Parsed {len(parse_result.modules)} Python modules, "
+            f"{len(parse_result.functions)} Python functions, "
+            f"{sum(parse_result.language_counts.values())} additional source files"
         ))
         prog.stop()
 
-    console.print(f"[green]✓[/green] Parsed: {len(parse_result.modules)} modules, "
-                  f"{len(parse_result.functions)} functions, "
-                  f"{len(parse_result.errors)} errors")
+    console.print(f"[green]✓[/green] Parsed: {len(parse_result.modules)} Python modules, "
+                  f"{len(parse_result.functions)} Python functions, "
+                  f"{sum(parse_result.language_counts.values())} additional source files, "
+                  f"{len(parse_result.errors)} Python parse errors")
+    if parse_result.language_counts:
+        console.print("  Additional languages: " + ", ".join(
+            f"{language}={count}" for language, count in sorted(parse_result.language_counts.items())
+        ))
 
     # ── Phase 2: Build graph ─────────────────────────────────────────────────
     store = make_graph_store(wait=45)  # Neo4j if available (waits while it boots), else in-memory
