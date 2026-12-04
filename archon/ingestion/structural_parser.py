@@ -107,16 +107,21 @@ def _declaration_name(node, kind: str) -> str | None:
 def _call_name(node) -> str | None:
     if node.type == "method_invocation":
         return _field_identifier(node, "name", "method")
-    function = _field_identifier(node, "function", "callee", "calleeExpression")
-    if function:
-        return function
-    for field in ("field", "property", "name"):
-        member = node.child_by_field_name(field)
-        if member is not None:
-            value = _first_identifier(member)
-            if value:
-                return value
-    return _first_identifier(node)
+    function_node = None
+    for field in ("function", "callee", "calleeExpression"):
+        function_node = node.child_by_field_name(field)
+        if function_node is not None:
+            break
+    if function_node is not None:
+        if function_node.type in {
+            "member_expression", "optional_member_expression",
+            "selector_expression", "navigation_expression",
+        }:
+            member = _field_identifier(function_node, "property", "field", "name", "suffix")
+            if member:
+                return member
+        return _first_identifier(function_node)
+    return _field_identifier(node, "field", "property", "name") or _first_identifier(node)
 
 
 def _import_name(node) -> str | None:
