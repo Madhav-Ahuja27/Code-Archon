@@ -7,6 +7,7 @@ fall back to the existing text-index path without network access.
 from __future__ import annotations
 
 from collections.abc import Iterator
+import re
 
 from archon.ingestion.symbols import RelationshipRecord, SymbolRecord
 
@@ -214,6 +215,30 @@ def _inheritance_targets(node, language: str) -> list[str]:
     return [target for target in targets if target]
 
 
+def _import_symbol_aliases(node, language: str) -> dict[str, str]:
+    """Extract conservative named-import aliases for JavaScript and TypeScript."""
+    if language not in {"JavaScript", "TypeScript"} or node.type not in {
+        "import_statement", "import_declaration"
+    }:
+        return {}
+    value = _text(node)
+    match = re.search(r"\\{([^{}]+)\\}\\s*from\\s*['\"]", value)
+    if not match:
+        return {}
+    aliases: dict[str, str] = {}
+    for specifier in match.group(1).split(","):
+        item = specifier.strip()
+        if not item:
+            continue
+        item = re.sub(r"^type\\s+", "", item)
+        parts = re.split(r"\\s+as\\s+", item)
+        exported = parts[0].strip()
+        local = parts[-1].strip()
+        if exported.isidentifier() and local.isidentifier():
+            aliases[local] = exported
+    return aliases
+
+
 def parse_structural_source(
     *, path: str, language: str, source: str
 ) -> tuple[list[SymbolRecord], list[RelationshipRecord]] | None:
@@ -309,10 +334,12 @@ def parse_structural_source(
         if node.type in import_nodes:
             imported = _import_name(node)
             if imported:
+                aliases = _import_symbol_aliases(node, language)
                 relationships.append(RelationshipRecord(
                     source_id=file_id, target_name=imported, kind="imports",
                     extraction_method="tree_sitter",
                     confidence=0.75 if root.has_error else 0.9,
+                    metadata={"symbol_aliases": aliases} if aliases else {},
                 ))
 
     local_functions: dict[str, list[str]] = {}
