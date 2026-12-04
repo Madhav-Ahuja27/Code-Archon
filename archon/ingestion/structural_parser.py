@@ -16,6 +16,7 @@ from archon.ingestion.symbols import RelationshipRecord, SymbolRecord
 GRAMMARS = {
     "C": "c",
     "C++": "cpp",
+    "C/C++": "cpp",
     "CUDA": "cuda",
     "Rust": "rust",
 }
@@ -25,6 +26,13 @@ _DECLARATIONS = {
         "function_definition": "function",
         "struct_specifier": "struct",
         "enum_specifier": "enum",
+    },
+    "C/C++": {
+        "function_definition": "function",
+        "class_specifier": "class",
+        "struct_specifier": "struct",
+        "enum_specifier": "enum",
+        "namespace_definition": "namespace",
     },
     "C++": {
         "function_definition": "function",
@@ -158,8 +166,6 @@ def parse_structural_source(
         )
     ]
     relationships: list[RelationshipRecord] = []
-    declaration_ids: dict[int, str] = {}
-
     def visit(node, parent_id: str, parent_kind: str | None = None) -> None:
         node_kind = _DECLARATIONS[language].get(node.type)
         current_parent = parent_id
@@ -183,7 +189,6 @@ def parse_structural_source(
                     metadata={"syntax_node": node.type},
                 )
                 records.append(record)
-                declaration_ids[id(node)] = symbol_id
                 relationships.append(RelationshipRecord(
                     source_id=parent_id, target_id=symbol_id, kind="contains",
                     extraction_method="tree_sitter",
@@ -223,5 +228,18 @@ def parse_structural_source(
                     extraction_method="tree_sitter",
                     confidence=0.75 if root.has_error else 0.9,
                 ))
+
+    # Resolve only unambiguous same-file calls. Ambiguous or external names
+    # remain unresolved in the IR and are never promoted to graph edges.
+    local_functions: dict[str, list[str]] = {}
+    for symbol in records:
+        if symbol.kind in {"function", "method"}:
+            local_functions.setdefault(symbol.name, []).append(symbol.id)
+    for relationship in relationships:
+        if relationship.kind != "calls" or relationship.target_id:
+            continue
+        candidates = local_functions.get(relationship.target_name or "", [])
+        if len(candidates) == 1:
+            relationship.target_id = candidates[0]
 
     return records, relationships
