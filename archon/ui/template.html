@@ -95,7 +95,7 @@
   </section>
   <section class="page" id="page-codebase">
    <div class="pagehead"><div><div class="overline">05 / Codebase explorer</div><h1>The repository, decomposed</h1><p>Browse parsed modules, function and class inventories, complexity, imports, external dependencies, docstrings and parser errors from the source scan.</p></div><span class="eyetag"><i></i>AST inventory</span></div>
-   <div class="grid grid3" id="codebaseStats" style="margin-bottom:14px"></div>
+   <div class="grid grid4" id="codebaseStats" style="margin-bottom:14px"></div>
    <article class="card"><div class="tabs" id="codeTabs"><button class="active" data-code-tab="modules">Modules</button><button data-code-tab="symbols">All-language symbols</button><button data-code-tab="functions">Functions</button><button data-code-tab="classes">Classes</button><button data-code-tab="dependencies">External dependencies</button><button data-code-tab="errors">Parser errors</button></div><div class="filters"><input id="codeSearch" class="search" placeholder="Filter names, paths, docstrings…" type="search"><span class="count" id="codeCount"></span></div><div id="codeTable"></div></article>
   </section>
   <section class="page" id="page-findings">
@@ -146,7 +146,7 @@ $("#agentState").innerHTML='<div class="spread"><span class="muted small">Final 
 const calls=agent.tool_calls||[];
 const tools=(calls.length?calls.map(c=>({tool:c.tool||"unknown"})):evidence.map(e=>({tool:e.tool||"unknown"}))).reduce((a,e)=>(a[e.tool]=(a[e.tool]||0)+1,a),{});
 $("#toolBreakdown").innerHTML=Object.keys(tools).length?Object.entries(tools).sort((a,b)=>b[1]-a[1]).map(([tool,count])=>'<div style="margin-bottom:11px"><div class="spread"><span class="small">'+esc(tool)+'</span><b class="small">'+count+'</b></div><div class="meter" style="margin-top:5px"><i style="width:'+100*count/Math.max(1,calls.length||evidence.length)+'%"></i></div></div>').join(""):'<div class="empty">No tool calls or evidence-channel labels were captured for this run.</div>';
-$("#codebaseStats").innerHTML=metric("Parsed modules",modules.length,"Module inventory","▤")+metric("Functions",functions.length,"Signatures and call names","ƒ")+metric("Classes",classes.length,"Bases and methods","◇");
+$("#codebaseStats").innerHTML=metric("Python modules",modules.length,"Python AST inventory","▤")+metric("Unified symbols",stats.unified_symbols||unifiedSymbols.length,"All normalized records","◈")+metric("Non-Python files",stats.source_files||0,"Currently text-indexed source files","⌕")+metric("Languages",Object.keys(stats.languages||{}).length,"Detected source languages","文");
 $("#findingStats").classList.add("grid4");$("#findingStats").innerHTML=metric("Verified",findings.length,"Promoted with provenance","✓")+metric("Not verified",notVerified.length,"No verified conclusion; not proof of falsehood","!")+metric("Rejected",rejected.length,"Blocked by provenance gate","⊘")+metric("Unresolved",unknowns.length,"Attempted, still unknown","?");
 $("#verifiedCount").textContent=findings.length+" findings";$("#notVerifiedCount").textContent=notVerified.length+" items";$("#rejectedCount").textContent=rejected.length+" claims";$("#unknownCount").textContent=unknowns.length+" tasks";
 $("#artifactCount").textContent=artifacts.length+" deliverables";
