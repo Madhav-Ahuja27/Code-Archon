@@ -88,19 +88,19 @@ def test_real_mixed_language_pipeline_reaches_retrieval_graph_and_dashboard(tmp_
     from archon.retrieval.vector_store import ContextEngine, VectorStore
 
     (tmp_path / "app.py").write_text(
-        "def start():\\n    return 'ready'\\n", encoding="utf-8"
+        "def start():\n    return 'ready'\n", encoding="utf-8"
     )
     (tmp_path / "App.tsx").write_text(
-        'import { routeRequest } from "./router";\\n'
-        "export function App() {\\n"
-        "  return <button onClick={() => routeRequest()}>Run</button>;\\n"
-        "}\\n",
+        'import { routeRequest } from "./router";\n'
+        "export function App() {\n"
+        "  return <button onClick={() => routeRequest()}>Run</button>;\n"
+        "}\n",
         encoding="utf-8",
     )
     (tmp_path / "router.go").write_text(
-        "package router\\n"
-        "func selectWorker() {}\\n"
-        "func routeRequest() { selectWorker() }\\n",
+        "package router\n"
+        "func selectWorker() {}\n"
+        "func routeRequest() { selectWorker() }\n",
         encoding="utf-8",
     )
 
