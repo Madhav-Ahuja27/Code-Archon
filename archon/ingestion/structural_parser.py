@@ -156,11 +156,11 @@ def parse_structural_source(
         return None
 
     try:
-        from tree_sitter_language_pack import get_parser, has_parser
+        from tree_sitter_language_pack import get_parser
 
-        if not has_parser(grammar):
-            return None
-        tree = get_parser(grammar).parse(source)
+        # tree-sitter-language-pack 1.28.x does not expose has_parser().
+        # Tree-sitter's Parser.parse() expects UTF-8 bytes, not Python str.
+        tree = get_parser(grammar).parse(source.encode("utf-8"))
     except Exception:
         # Optional native grammars must never abort repository ingestion.
         return None
