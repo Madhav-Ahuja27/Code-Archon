@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from archon.ingestion.ast_parser import parse_repository
+from archon.ingestion.symbols import normalize_parse_result
 
 log = logging.getLogger(__name__)
 
@@ -107,7 +108,7 @@ def parse_multilanguage_repository(repo_root: Path):
         })
 
     # SimpleNamespace keeps every existing ParseResult attribute and model intact.
-    return SimpleNamespace(
+    combined = SimpleNamespace(
         modules=parsed.modules,
         classes=parsed.classes,
         functions=parsed.functions,
@@ -116,3 +117,5 @@ def parse_multilanguage_repository(repo_root: Path):
         language_counts=dict(language_counts),
         python_file_count=len(parsed.modules),
     )
+    combined.unified = normalize_parse_result(combined)
+    return combined
