@@ -3,7 +3,8 @@ from pathlib import Path
 from archon.ingestion.multi_language import parse_multilanguage_repository
 
 
-def test_unified_model_normalizes_python_symbols_and_relationships(tmp_path: Path):
+def test_unified_model_normalizes_python_symbols_and_relationships(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("archon.ingestion.multi_language.parse_structural_source", lambda **kwargs: None)
     (tmp_path / "app.py").write_text(
         "class Service:\n"
         "    def run(self):\n"
