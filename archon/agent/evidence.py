@@ -123,7 +123,13 @@ def gather_evidence(
         scored = []
         for m in matches:
             rel = _rel(m.file, root)
-            if not rel.endswith(".py") or not is_source_path(rel):
+            if Path(rel).suffix.lower() not in {
+                ".py", ".rs", ".c", ".h", ".cc", ".cpp", ".cxx", ".hh", ".hpp",
+                ".hxx", ".cu", ".cuh", ".js", ".jsx", ".mjs", ".cjs", ".ts",
+                ".tsx", ".go", ".java", ".kt", ".kts", ".swift", ".cs", ".php",
+                ".rb", ".scala", ".sh", ".bash", ".lua", ".ex", ".exs", ".hs",
+                ".ml", ".m", ".mm",
+            } or not is_source_path(rel):
                 continue
             if _IMPORT_OR_COMMENT.match(m.text):
                 continue
