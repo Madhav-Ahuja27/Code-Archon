@@ -408,3 +408,26 @@ def test_rust_trait_impl_emits_inherits_relationship(monkeypatch):
     implementation = next(symbol for symbol in symbols if symbol.kind == "impl")
     assert any(r.kind == "inherits" and r.source_id == implementation.id
                and r.target_name == "Displayable" for r in relationships)
+
+def test_javascript_named_import_aliases_are_preserved(monkeypatch):
+    imported_source = FakeNode("string", '"./boot.js"')
+    import_node = FakeNode(
+        "import_statement",
+        'import { boot as startBoot, shutdown } from "./boot.js"',
+        fields={"source": imported_source},
+    )
+    _install_fake_parser(monkeypatch, "javascript", FakeNode("program", children=[import_node]))
+
+    parsed = parse_structural_source(
+        path="src/main.js", language="JavaScript",
+        source='import { boot as startBoot, shutdown } from "./boot.js";',
+    )
+
+    assert parsed is not None
+    _, relationships = parsed
+    relation = next(item for item in relationships if item.kind == "imports")
+    assert relation.target_name == "./boot.js"
+    assert relation.metadata["symbol_aliases"] == {
+        "startBoot": "boot",
+        "shutdown": "shutdown",
+    }
