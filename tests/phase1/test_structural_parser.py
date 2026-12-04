@@ -118,3 +118,117 @@ def test_javascript_extraction_emits_classes_methods_calls_and_imports(monkeypat
     assert by_name["run"].parent_id == by_name["Engine"].id
     assert any(r.kind == "calls" and r.target_name == "boot" for r in relationships)
     assert any(r.kind == "imports" and r.target_name == "./engine.js" for r in relationships)
+
+def _install_fake_parser(monkeypatch, grammar, root):
+    tree = SimpleNamespace(root_node=root)
+    fake_pack = ModuleType("tree_sitter_language_pack")
+    fake_pack.has_parser = lambda language: language == grammar
+    fake_pack.get_parser = lambda language: SimpleNamespace(parse=lambda source: tree)
+    monkeypatch.setitem(sys.modules, "tree_sitter_language_pack", fake_pack)
+
+
+def test_java_extraction_emits_types_methods_calls_and_imports(monkeypatch):
+    imported = FakeNode("import_declaration", "import java.util.List;")
+    call_name = FakeNode("identifier", "start")
+    invocation = FakeNode(
+        "method_invocation", "engine.start()",
+        fields={"name": call_name},
+    )
+    body = FakeNode("block", children=[invocation])
+    method_name = FakeNode("identifier", "launch")
+    method = FakeNode(
+        "method_declaration", children=[body],
+        fields={"name": method_name, "body": body}, start=3, end=5,
+    )
+    class_name = FakeNode("identifier", "Engine")
+    cls = FakeNode(
+        "class_declaration", children=[class_name, method],
+        fields={"name": class_name}, start=2, end=6,
+    )
+    root = FakeNode("program", children=[imported, cls], start=0, end=7)
+    _install_fake_parser(monkeypatch, "java", root)
+
+    parsed = parse_structural_source(
+        path="src/Engine.java", language="Java",
+        source="import java.util.List;\\nclass Engine { void launch() {} }",
+    )
+
+    assert parsed is not None
+    symbols, relationships = parsed
+    by_name = {symbol.name: symbol for symbol in symbols}
+    assert by_name["Engine"].kind == "class"
+    assert by_name["launch"].kind == "method"
+    assert by_name["launch"].parent_id == by_name["Engine"].id
+    assert any(r.kind == "calls" and r.target_name == "start" for r in relationships)
+    assert any(r.kind == "imports" and r.target_name == "java.util.List" for r in relationships)
+
+
+def test_kotlin_extraction_emits_classes_functions_calls_and_imports(monkeypatch):
+    imported = FakeNode("import_header", "import kotlin.collections.List")
+    call_target = FakeNode("simple_identifier", "start")
+    call = FakeNode("call_expression", "start()", fields={"calleeExpression": call_target})
+    body = FakeNode("function_body", children=[call])
+    function_name = FakeNode("simple_identifier", "launch")
+    function = FakeNode(
+        "function_declaration", children=[function_name, body],
+        fields={"name": function_name, "body": body}, start=3, end=5,
+    )
+    class_name = FakeNode("simple_identifier", "Engine")
+    cls = FakeNode(
+        "class_declaration", children=[class_name, function],
+        fields={"name": class_name}, start=2, end=6,
+    )
+    root = FakeNode("kotlin_file", children=[imported, cls], start=0, end=7)
+    _install_fake_parser(monkeypatch, "kotlin", root)
+
+    parsed = parse_structural_source(
+        path="src/Engine.kt", language="Kotlin",
+        source="import kotlin.collections.List\\nclass Engine { fun launch() {} }",
+    )
+
+    assert parsed is not None
+    symbols, relationships = parsed
+    by_name = {symbol.name: symbol for symbol in symbols}
+    assert by_name["Engine"].kind == "class"
+    assert by_name["launch"].kind == "method"
+    assert by_name["launch"].parent_id == by_name["Engine"].id
+    assert any(r.kind == "calls" and r.target_name == "start" for r in relationships)
+    assert any(r.kind == "imports" and r.target_name == "kotlin.collections.List" for r in relationships)
+
+
+def test_go_extraction_emits_structs_methods_calls_and_imports(monkeypatch):
+    imported = FakeNode("import_declaration", 'import "fmt"')
+    type_name = FakeNode("type_identifier", "Engine")
+    struct_type = FakeNode("struct_type")
+    type_spec = FakeNode(
+        "type_spec", children=[type_name, struct_type],
+        fields={"name": type_name, "type": struct_type}, start=2, end=4,
+    )
+    method_name = FakeNode("field_identifier", "Start")
+    selector_field = FakeNode("field_identifier", "Println")
+    receiver = FakeNode("identifier", "fmt")
+    selector = FakeNode(
+        "selector_expression", "fmt.Println",
+        children=[receiver, selector_field], fields={"field": selector_field},
+    )
+    call = FakeNode("call_expression", "fmt.Println()", children=[selector], fields={"function": selector})
+    body = FakeNode("block", children=[call])
+    method = FakeNode(
+        "method_declaration", children=[body],
+        fields={"name": method_name, "body": body}, start=5, end=7,
+    )
+    root = FakeNode("source_file", children=[imported, type_spec, method], start=0, end=8)
+    _install_fake_parser(monkeypatch, "go", root)
+
+    parsed = parse_structural_source(
+        path="engine.go", language="Go",
+        source='import "fmt"\\ntype Engine struct {}\\nfunc (e Engine) Start() {}',
+    )
+
+    assert parsed is not None
+    symbols, relationships = parsed
+    by_name = {symbol.name: symbol for symbol in symbols}
+    assert by_name["Engine"].kind == "struct"
+    assert by_name["Start"].kind == "method"
+    assert any(r.kind == "calls" and r.target_name == "Println" for r in relationships)
+    assert any(r.kind == "imports" and r.target_name == "fmt" for r in relationships)
