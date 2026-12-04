@@ -105,6 +105,16 @@ def _declaration_name(node, kind: str) -> str | None:
         target = node.child_by_field_name("type")
         if target is not None:
             return _text(target).strip() or None
+    # Kotlin's tree-sitter grammar represents class/object names as a direct
+    # simple_identifier child rather than consistently exposing a "name" field.
+    # Restrict this fallback to type-like declarations to avoid picking up
+    # identifiers from function bodies or expressions.
+    if kind in {"class", "interface", "enum", "struct", "trait"}:
+        for child in node.children:
+            if child.type in _IDENTIFIER_TYPES:
+                value = _text(child).strip()
+                if value:
+                    return value
     if kind == "function":
         declarator = node.child_by_field_name("declarator")
         return _first_identifier(declarator or node)
