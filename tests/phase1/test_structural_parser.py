@@ -205,6 +205,12 @@ def test_go_extraction_emits_structs_methods_calls_and_imports(monkeypatch):
         "type_spec", children=[type_name, struct_type],
         fields={"name": type_name, "type": struct_type}, start=2, end=4,
     )
+    alias_name = FakeNode("type_identifier", "EngineID")
+    alias_type = FakeNode("type_identifier", "string")
+    alias_spec = FakeNode(
+        "type_spec", children=[alias_name, alias_type],
+        fields={"name": alias_name, "type": alias_type}, start=4, end=5,
+    )
     method_name = FakeNode("field_identifier", "Start")
     selector_field = FakeNode("field_identifier", "Println")
     receiver = FakeNode("identifier", "fmt")
@@ -218,7 +224,7 @@ def test_go_extraction_emits_structs_methods_calls_and_imports(monkeypatch):
         "method_declaration", children=[body],
         fields={"name": method_name, "body": body}, start=5, end=7,
     )
-    root = FakeNode("source_file", children=[imported, type_spec, method], start=0, end=8)
+    root = FakeNode("source_file", children=[imported, type_spec, alias_spec, method], start=0, end=8)
     _install_fake_parser(monkeypatch, "go", root)
 
     parsed = parse_structural_source(
@@ -230,6 +236,60 @@ def test_go_extraction_emits_structs_methods_calls_and_imports(monkeypatch):
     symbols, relationships = parsed
     by_name = {symbol.name: symbol for symbol in symbols}
     assert by_name["Engine"].kind == "struct"
+    assert "EngineID" not in by_name
     assert by_name["Start"].kind == "method"
     assert any(r.kind == "calls" and r.target_name == "Println" for r in relationships)
     assert any(r.kind == "imports" and r.target_name == "fmt" for r in relationships)
+
+
+
+def test_real_tree_sitter_grammars_extract_representative_symbols():
+    """Exercise actual grammar nodes when the optional local grammar cache exists."""
+    import pytest
+
+    try:
+        from tree_sitter_language_pack import get_parser, has_parser
+    except ImportError:
+        pytest.skip("optional tree-sitter-language-pack is not installed")
+
+    cases = [
+        (
+            "C++", "cpp", "engine.cpp",
+            '#include "engine.hpp"\nclass Engine { public: void run() { boot(); } };',
+            {"Engine", "run"},
+        ),
+        (
+            "JavaScript", "javascript", "engine.js",
+            'import { boot } from "./boot.js";\nclass Engine { run() { boot(); } }\nfunction start() {}',
+            {"Engine", "run", "start"},
+        ),
+        (
+            "Java", "java", "Engine.java",
+            'import java.util.List;\nclass Engine { void run() { start(); } }',
+            {"Engine", "run"},
+        ),
+        (
+            "Kotlin", "kotlin", "Engine.kt",
+            'import kotlin.collections.List\nclass Engine { fun run() { start() } }',
+            {"Engine", "run"},
+        ),
+        (
+            "Go", "go", "engine.go",
+            'package engine\nimport "fmt"\ntype Engine struct {}\nfunc (e Engine) Run() { fmt.Println("ok") }',
+            {"Engine", "Run"},
+        ),
+    ]
+
+    for language, grammar, path, source, expected_names in cases:
+        if not has_parser(grammar):
+            pytest.skip(f"Tree-sitter grammar '{grammar}' is not cached")
+        # Parse once directly so grammar initialization/runtime errors are
+        # visible here rather than being silently converted to text fallback.
+        get_parser(grammar).parse(source)
+        parsed = parse_structural_source(path=path, language=language, source=source)
+        assert parsed is not None, f"{language} unexpectedly fell back to text indexing"
+        symbols, _relationships = parsed
+        actual_names = {symbol.name for symbol in symbols}
+        assert expected_names <= actual_names, (
+            f"{language}: expected {sorted(expected_names)}, got {sorted(actual_names)}"
+        )
