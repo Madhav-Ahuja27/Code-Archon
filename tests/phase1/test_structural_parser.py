@@ -243,53 +243,59 @@ def test_go_extraction_emits_structs_methods_calls_and_imports(monkeypatch):
 
 
 
-def test_real_tree_sitter_grammars_extract_representative_symbols():
-    """Exercise actual grammar nodes when the optional local grammar cache exists."""
-    import pytest
 
+import pytest
+
+
+@pytest.mark.parametrize(
+    "language,grammar,path,source,expected_names",
+    [
+        (
+            "C++", "cpp", "engine.cpp",
+            '#include "engine.hpp"\\nclass Engine { public: void run() { boot(); } };',
+            {"Engine", "run"},
+        ),
+        (
+            "JavaScript", "javascript", "engine.js",
+            'import { boot } from "./boot.js";\\nclass Engine { run() { boot(); } }\\nfunction start() {}',
+            {"Engine", "run", "start"},
+        ),
+        (
+            "Java", "java", "Engine.java",
+            'import java.util.List;\\nclass Engine { void run() { start(); } }',
+            {"Engine", "run"},
+        ),
+        (
+            "Kotlin", "kotlin", "Engine.kt",
+            'import kotlin.collections.List\\nclass Engine { fun run() { start() } }',
+            {"Engine", "run"},
+        ),
+        (
+            "Go", "go", "engine.go",
+            'package engine\\nimport "fmt"\\ntype Engine struct {}\\nfunc (e Engine) Run() { fmt.Println("ok") }',
+            {"Engine", "Run"},
+        ),
+    ],
+)
+def test_real_tree_sitter_grammar_extracts_representative_symbols(
+    language, grammar, path, source, expected_names
+):
+    """Exercise a real grammar when its optional local cache is available."""
     try:
         from tree_sitter_language_pack import get_parser, has_parser
     except ImportError:
         pytest.skip("optional tree-sitter-language-pack is not installed")
 
-    cases = [
-        (
-            "C++", "cpp", "engine.cpp",
-            '#include "engine.hpp"\nclass Engine { public: void run() { boot(); } };',
-            {"Engine", "run"},
-        ),
-        (
-            "JavaScript", "javascript", "engine.js",
-            'import { boot } from "./boot.js";\nclass Engine { run() { boot(); } }\nfunction start() {}',
-            {"Engine", "run", "start"},
-        ),
-        (
-            "Java", "java", "Engine.java",
-            'import java.util.List;\nclass Engine { void run() { start(); } }',
-            {"Engine", "run"},
-        ),
-        (
-            "Kotlin", "kotlin", "Engine.kt",
-            'import kotlin.collections.List\nclass Engine { fun run() { start() } }',
-            {"Engine", "run"},
-        ),
-        (
-            "Go", "go", "engine.go",
-            'package engine\nimport "fmt"\ntype Engine struct {}\nfunc (e Engine) Run() { fmt.Println("ok") }',
-            {"Engine", "Run"},
-        ),
-    ]
+    if not has_parser(grammar):
+        pytest.skip(f"Tree-sitter grammar '{grammar}' is not cached")
 
-    for language, grammar, path, source, expected_names in cases:
-        if not has_parser(grammar):
-            pytest.skip(f"Tree-sitter grammar '{grammar}' is not cached")
-        # Parse once directly so grammar initialization/runtime errors are
-        # visible here rather than being silently converted to text fallback.
-        get_parser(grammar).parse(source)
-        parsed = parse_structural_source(path=path, language=language, source=source)
-        assert parsed is not None, f"{language} unexpectedly fell back to text indexing"
-        symbols, _relationships = parsed
-        actual_names = {symbol.name for symbol in symbols}
-        assert expected_names <= actual_names, (
-            f"{language}: expected {sorted(expected_names)}, got {sorted(actual_names)}"
-        )
+    # Parse once directly so grammar initialization/runtime errors are visible
+    # instead of being silently converted into text-index fallback.
+    get_parser(grammar).parse(source)
+    parsed = parse_structural_source(path=path, language=language, source=source)
+    assert parsed is not None, f"{language} unexpectedly fell back to text indexing"
+    symbols, _relationships = parsed
+    actual_names = {symbol.name for symbol in symbols}
+    assert expected_names <= actual_names, (
+        f"{language}: expected {sorted(expected_names)}, got {sorted(actual_names)}"
+    )
