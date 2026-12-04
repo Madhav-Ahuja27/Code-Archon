@@ -316,8 +316,6 @@ def build_ui(store, parse_result, final, repo, goal, session, mode, out_path) ->
                      .replace("&", "\\u0026")
                      .replace("<", "\\u003c")
                      .replace(">", "\\u003e")
-                     .replace("\\u2028", "\\u2028")
-                     .replace("\\u2029", "\\u2029"))
     html = html.replace("/*__DATA__*/null", embedded_data)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
