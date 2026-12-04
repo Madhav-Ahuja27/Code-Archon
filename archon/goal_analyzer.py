@@ -48,7 +48,7 @@ _DEFAULT_TASKS = [
 _SYSTEM_PROMPT = """You are a software archaeology assistant.
 Convert the investigation objective into a structured JSON plan.
 Respond ONLY with valid JSON — no markdown fences, no preamble.
-The user message may include a 'Repository' section describing the codebase. The codebase is a Python project: every task must be answerable by reading its Python source, should name real modules or classes from the Repository section where possible, and must not mention other languages, frameworks or file types.
+The user message may include a 'Repository' section describing the codebase. Use the languages and source files actually listed there. Python files have AST-derived module/class/function information; other languages may be available as line-ranged source text without full AST or call-graph analysis. Do not claim unsupported symbol extraction. Ground tasks in the available files and avoid assuming the repository is Python-only.
 Schema:
 {
   "objective": "<restate objective concisely>",

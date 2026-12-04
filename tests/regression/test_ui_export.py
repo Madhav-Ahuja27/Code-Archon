@@ -7,7 +7,7 @@ from archon.graph.neo4j_client import make_graph_store
 from archon.ingestion.ast_parser import parse_repository
 from archon.retrieval.bm25 import BM25Index
 from archon.retrieval.vector_store import ContextEngine, VectorStore
-from archon.ui_export import build_ui, _snippet
+from archon.ui_export import build_ui, _snippet, _script_json
 
 FIX = Path(__file__).parent.parent.parent / "fixtures" / "sample_repo"
 
@@ -63,3 +63,18 @@ def test_dashboard_surfaces_backend_and_output_sections(tmp_path):
     assert {"agent", "history", "evidence", "artifacts", "tasks"} <= d.keys()
     assert "tool_calls" in d["agent"]
     assert isinstance(d["graph"]["edges"], list)
+
+
+
+def test_script_json_preserves_data_and_escapes_html_script_tokens():
+    payload = {
+        "source": '</script><script>alert("x")</script><!-- comment -->',
+        "symbols": ["A & B", "x > y", "line\u2028separator"],
+    }
+
+    encoded = _script_json(payload)
+
+    assert "<" not in encoded
+    assert ">" not in encoded
+    assert "&" not in encoded
+    assert json.loads(encoded) == payload

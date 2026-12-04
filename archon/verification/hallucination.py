@@ -11,9 +11,15 @@ from pydantic import BaseModel
 
 log = logging.getLogger(__name__)
 
-# Pattern: "file.py:42" or "path/to/file.py:100"
+# Pattern: "file.ext:42" or "path/to/file.ext:100"
 _PROVENANCE_RE = re.compile(
-    r'\b[\w/\\.-]+\.(?:py|pyi|rst|md|txt|cfg|toml|ini|ya?ml|json|html|js|c|h):\d+\b'
+    r'\b[\w/\\.-]+\.(?:'
+    r'py|pyi|rst|md|txt|cfg|toml|ini|ya?ml|json|html|'
+    r'js|jsx|mjs|cjs|ts|tsx|'
+    r'c|h|cc|cpp|cxx|hh|hpp|hxx|cu|cuh|'
+    r'rs|go|java|kt|kts|swift|cs|php|rb|scala|'
+    r'sh|bash|lua|ex|exs|hs|ml|m|mm'
+    r'):\d+\b'
 )
 
 

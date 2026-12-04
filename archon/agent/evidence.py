@@ -107,8 +107,10 @@ def gather_evidence(
 
     # 2) ripgrep keyword hits (imports/comments dropped, definitions ranked first)
     from archon.tools.search import ripgrep
-    kws = list(dict.fromkeys([t.lower() for t in (extra_terms or [])][:5]
-                             + extract_keywords(task, n=3 + retries)))
+    kws = list(dict.fromkeys(
+        [t.lower() for t in (extra_terms or [])][:5]
+        + extract_keywords(task, n=3 + retries)
+    ))[:5]
     for kw in kws:
         try:
             if harness is not None:
@@ -123,7 +125,13 @@ def gather_evidence(
         scored = []
         for m in matches:
             rel = _rel(m.file, root)
-            if not rel.endswith(".py") or not is_source_path(rel):
+            if Path(rel).suffix.lower() not in {
+                ".py", ".rs", ".c", ".h", ".cc", ".cpp", ".cxx", ".hh", ".hpp",
+                ".hxx", ".cu", ".cuh", ".js", ".jsx", ".mjs", ".cjs", ".ts",
+                ".tsx", ".go", ".java", ".kt", ".kts", ".swift", ".cs", ".php",
+                ".rb", ".scala", ".sh", ".bash", ".lua", ".ex", ".exs", ".hs",
+                ".ml", ".m", ".mm",
+            } or not is_source_path(rel):
                 continue
             if _IMPORT_OR_COMMENT.match(m.text):
                 continue

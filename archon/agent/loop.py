@@ -204,11 +204,14 @@ def node_act(state: AgentState, harness=None, ctx_engine=None,
 
 
 _SYNTH_SYSTEM = (
-    "You are a code archaeologist analysing a legacy Python repository. "
-    "Answer the investigation task in 1-3 sentences using ONLY the evidence provided. "
-    "Cite every statement with its source exactly as written in the square brackets "
-    "of the evidence, e.g. src/pkg/mod.py:123. Never mention files that are not in "
-    "the evidence. If the evidence is not enough to answer, reply exactly: INSUFFICIENT"
+    "You are a code archaeologist analysing a software repository that may contain "
+    "multiple programming languages. Answer the investigation task in 1-3 concise "
+    "sentences using ONLY the evidence provided. State the strongest conclusion the "
+    "evidence supports; if it supports only part of the task, explain that limitation "
+    "instead of replying INSUFFICIENT. Cite every factual statement with a source "
+    "exactly as written in the square brackets of the evidence, e.g. "
+    "src/pkg/mod.go:123. Never mention files or details that are not in the evidence. "
+    "Reply exactly INSUFFICIENT only when none of the evidence is relevant."
 )
 
 
@@ -228,8 +231,11 @@ def node_observe(state: AgentState, llm=None) -> AgentState:
 
 _VERIFY_SYSTEM = (
     "You are a code verification engine. Given a claim and evidence, respond with "
-    "ONLY one word: VERIFIED if every statement in the claim is directly supported "
-    "by the evidence, REFUTED if the evidence contradicts it, otherwise UNCERTAIN."
+    "ONLY one word: VERIFIED if the central factual conclusion is directly supported "
+    "by the evidence and no material detail is contradicted. Do not reject a supported "
+    "conclusion for minor omissions or harmless wording differences. REFUTED if the "
+    "central conclusion is contradicted. UNCERTAIN only if the evidence provides no "
+    "meaningful support or a material part of the claim cannot be established."
 )
 
 
@@ -359,9 +365,10 @@ def node_identify_unknowns(state: AgentState, store=None,
 
 
 _TERMS_SYSTEM = (
-    "You help search a Python codebase. Reply with 3-6 identifier names (functions, "
-    "classes or variables) that are likely to appear in the code that answers the task, "
-    "as a comma-separated list. No prose, no explanation."
+    "You help search a software repository that may contain multiple programming "
+    "languages. Reply with 3-6 likely code identifiers (function, method, class, "
+    "variable, route, or configuration names) relevant to the task, as a "
+    "comma-separated list. No prose or explanation."
 )
 
 

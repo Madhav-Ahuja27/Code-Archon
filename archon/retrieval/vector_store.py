@@ -224,4 +224,18 @@ class ContextEngine:
                 line_start=cls.line_start,
                 line_end=cls.line_end,
             ))
+        # Generic source-file chunks cover languages without a dedicated AST backend.
+        # Python remains represented by its existing function/class chunks.
+        for source in getattr(parse_result, "source_files", []):
+            lines = source["lines"]
+            for start in range(0, len(lines), 160):
+                end = min(start + 160, len(lines))
+                body = "\n".join(lines[start:end])
+                chunks.append(Chunk(
+                    id=f'{source["id"]}::L{start + 1}',
+                    text=f'Language: {source["language"]}\nFile: {source["path"]}\n' + body,
+                    file_path=source["path"],
+                    line_start=start + 1,
+                    line_end=end,
+                ))
         return chunks

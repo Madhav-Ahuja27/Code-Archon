@@ -173,7 +173,7 @@ class _Neo4jStore:
 
     def all_nodes(self) -> list[GraphNode]:
         out: list[GraphNode] = []
-        for label in ("Module", "Class", "Function", "Hypothesis", "Evidence", "Dependency"):
+        for label in ("Module", "Class", "Function", "SourceFile", "Symbol", "Hypothesis", "Evidence", "Dependency"):
             out += self.nodes_by_label(label)
         return out
 

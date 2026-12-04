@@ -27,6 +27,14 @@ def _snippet(repo: Path, ref: str, ctx: int = 10):
     return {"path": rel, "start": a + 1, "hl": line, "lines": lines[a:line + ctx]}
 
 
+def _script_json(data) -> str:
+    """Serialize data safely for an inline HTML script element."""
+    return (json.dumps(data, default=str)
+            .replace("&", "\\u0026")
+            .replace("<", "\\u003c")
+            .replace(">", "\\u003e"))
+
+
 def _read_text(path: Path, limit: int = 500_000) -> str:
     try:
         return path.read_text(encoding="utf-8", errors="replace")[:limit] if path.is_file() else ""
@@ -171,12 +179,33 @@ def build_ui(store, parse_result, final, repo, goal, session, mode, out_path) ->
             "end_line": int(getattr(cls, "end_line", 0) or 0),
         })
 
+    unified = getattr(parse_result, "unified", None)
+    unified_symbols = []
+    for symbol in getattr(unified, "symbols", []) or []:
+        unified_symbols.append({
+            "id": symbol.id, "name": symbol.name, "kind": symbol.kind,
+            "language": symbol.language, "path": symbol.path,
+            "line_start": int(symbol.line_start or 1),
+            "line_end": int(symbol.line_end or symbol.line_start or 1),
+            "extraction_method": symbol.extraction_method,
+            "confidence": float(symbol.confidence),
+            "parent_id": symbol.parent_id,
+            "structural_parse": bool(symbol.metadata.get(
+                "structural_parse", symbol.extraction_method != "text_index"
+            )),
+        })
+
     # Embed focused source windows for the code explorer as well as findings.
     # This keeps the generated dashboard useful offline without copying entire repositories.
     for ref in [m["id"] + ":1" for m in module_data] + [
         item["module"] + ":" + str(item["start_line"])
         for item in function_data + class_data if item.get("start_line")
     ]:
+        if ref not in sources and (snippet := _snippet(repo, ref)):
+            sources[ref] = snippet
+
+    for symbol in unified_symbols:
+        ref = f'{symbol["path"]}:{symbol["line_start"]}'
         if ref not in sources and (snippet := _snippet(repo, ref)):
             sources[ref] = snippet
 
@@ -256,7 +285,11 @@ def build_ui(store, parse_result, final, repo, goal, session, mode, out_path) ->
         "meta": {"repo": repo.name, "repo_path": str(repo), "goal": goal, "session": session, "mode": mode,
                  "generated": datetime.now().strftime("%Y-%m-%d %H:%M"), "complete": bool(final.get("complete", False))},
         "stats": {"modules": len(parse_result.modules), "functions": len(parse_result.functions),
-                  "classes": len(parse_result.classes), "calls": count("CALLS"),
+                  "classes": len(parse_result.classes),
+                  "source_files": sum(1 for s in unified_symbols if s["kind"] == "file" and s["language"] != "Python"),
+                  "unified_symbols": len(unified_symbols),
+                  "languages": dict(getattr(unified, "language_counts", {}) or {}),
+                  "calls": count("CALLS"),
                   "imports": count("IMPORTS"), "inherits": count("INHERITS"), "contains": count("CONTAINS"),
                   "findings": len(findings), "blocked": len(final.get("rejected", [])),
                   "not_verified": len(not_verified), "unresolved": len(final.get("unknowns", [])), "parse_errors": len(parse_result.errors),
@@ -271,7 +304,8 @@ def build_ui(store, parse_result, final, repo, goal, session, mode, out_path) ->
                   "search_terms": list(final.get("search_terms", []) or []), "error": final.get("error"),
                   "complete": final.get("complete", False), "tool_calls": list(final.get("tool_calls", []) or [])},
         "history": history, "evidence": evidence_items, "modules": module_data,
-        "functions": function_data, "classes": class_data, "parse_errors": list(parse_result.errors),
+        "functions": function_data, "classes": class_data, "unified_symbols": unified_symbols,
+        "parse_errors": list(parse_result.errors),
         "graph": {"nodes": graph_nodes, "edges": graph_edges,
                   "dependency_nodes": [{"id": m.id, "lines": m.line_count, "fns": function_count.get(m.id, 0),
                                         "cited": m.id in cited} for m in modules],
@@ -283,7 +317,7 @@ def build_ui(store, parse_result, final, repo, goal, session, mode, out_path) ->
     html = (_UI / "template.html").read_text(encoding="utf-8")
     cy = _UI / "cytoscape.min.js"
     html = html.replace("/*__CYTOSCAPE__*/", cy.read_text(encoding="utf-8") if cy.exists() else "")
-    html = html.replace("/*__DATA__*/null", json.dumps(data, default=str).replace("</", "<\\/"))
+    html = html.replace("/*__DATA__*/null", _script_json(data))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
     return out
