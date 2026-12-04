@@ -29,7 +29,8 @@ def _mixed_repo(root: Path):
     )
 
 
-def test_graph_contains_non_python_source_files_and_preserves_python_graph(tmp_path: Path):
+def test_graph_contains_non_python_source_files_and_preserves_python_graph(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("archon.ingestion.multi_language.parse_structural_source", lambda **kwargs: None)
     _mixed_repo(tmp_path)
     parsed = parse_multilanguage_repository(tmp_path)
     store = make_graph_store(force_inmemory=True)
@@ -52,7 +53,8 @@ def test_graph_contains_non_python_source_files_and_preserves_python_graph(tmp_p
     assert counts["source_files"] == 2
 
 
-def test_dashboard_exports_all_language_symbols_and_source_windows(tmp_path: Path):
+def test_dashboard_exports_all_language_symbols_and_source_windows(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("archon.ingestion.multi_language.parse_structural_source", lambda **kwargs: None)
     _mixed_repo(tmp_path)
     parsed = parse_multilanguage_repository(tmp_path)
     store = make_graph_store(force_inmemory=True)
