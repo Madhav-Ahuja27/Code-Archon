@@ -1,8 +1,8 @@
 """Additive multi-language source discovery for mixed-language repositories.
 
-Python remains parsed by the existing AST pipeline. Other supported source files
-are indexed as line-ranged source chunks; this deliberately avoids pretending
-that generic text indexing is equivalent to language-specific AST analysis.
+Python remains parsed by the existing AST pipeline. Other source files retain
+line-ranged retrieval chunks and gain optional Tree-sitter structural records
+when a supported grammar is already available locally.
 """
 
 from __future__ import annotations
@@ -83,7 +83,7 @@ def _read_source(path: Path) -> list[str] | None:
 
 
 def parse_multilanguage_repository(repo_root: Path):
-    """Return the unchanged Python parse result plus generic source-file records."""
+    """Return the unchanged Python parse result plus non-Python source records."""
     root = Path(repo_root).resolve()
     parsed = parse_repository(root)
     source_files = []
