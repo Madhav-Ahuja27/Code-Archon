@@ -13,6 +13,7 @@ from archon.ingestion.symbols import RelationshipRecord, SymbolRecord
 GRAMMARS = {
     "C": "c", "C++": "cpp", "C/C++": "cpp", "CUDA": "cuda", "Rust": "rust",
     "JavaScript": "javascript", "TypeScript": "typescript",
+    "Java": "java", "Kotlin": "kotlin", "Go": "go",
 }
 
 _DECLARATIONS = {
@@ -23,15 +24,21 @@ _DECLARATIONS = {
     "Rust": {"function_item": "function", "struct_item": "struct", "enum_item": "enum", "trait_item": "trait", "impl_item": "impl", "mod_item": "module"},
     "JavaScript": {"function_declaration": "function", "generator_function_declaration": "function", "class_declaration": "class", "method_definition": "method"},
     "TypeScript": {"function_declaration": "function", "generator_function_declaration": "function", "class_declaration": "class", "abstract_class_declaration": "class", "method_definition": "method", "interface_declaration": "interface", "type_alias_declaration": "interface", "enum_declaration": "enum"},
+    "Java": {"class_declaration": "class", "interface_declaration": "interface", "enum_declaration": "enum", "record_declaration": "class", "method_declaration": "method", "constructor_declaration": "method"},
+    "Kotlin": {"class_declaration": "class", "object_declaration": "class", "function_declaration": "function", "type_alias": "interface"},
+    "Go": {"function_declaration": "function", "method_declaration": "method", "type_spec": "struct"},
 }
 
 _IDENTIFIER_TYPES = {
     "identifier", "type_identifier", "field_identifier", "namespace_identifier",
     "scoped_identifier", "qualified_identifier", "name", "property_identifier",
-    "private_property_identifier",
+    "private_property_identifier", "simple_identifier",
 }
-_CALL_TYPES = {"call_expression"}
-_IMPORT_TYPES = {"preproc_include", "use_declaration", "import_declaration", "import_statement"}
+_CALL_TYPES = {"call_expression", "method_invocation"}
+_IMPORT_TYPES = {
+    "preproc_include", "use_declaration", "import_declaration", "import_statement",
+    "import_header",
+}
 
 
 def _text(node) -> str:
@@ -62,6 +69,25 @@ def _first_identifier(node) -> str | None:
     return None
 
 
+def _field_identifier(node, *fields: str) -> str | None:
+    for field in fields:
+        candidate = node.child_by_field_name(field)
+        if candidate is not None:
+            value = _first_identifier(candidate)
+            if value:
+                return value
+    return None
+
+
+def _declaration_kind(node, declarations: dict[str, str]) -> str | None:
+    kind = declarations.get(node.type)
+    if kind == "struct" and node.type == "type_spec":
+        type_node = node.child_by_field_name("type")
+        if type_node is not None and type_node.type == "interface_type":
+            return "interface"
+    return kind
+
+
 def _declaration_name(node, kind: str) -> str | None:
     named = node.child_by_field_name("name")
     if named is not None:
@@ -79,26 +105,32 @@ def _declaration_name(node, kind: str) -> str | None:
 
 
 def _call_name(node) -> str | None:
-    function = node.child_by_field_name("function")
-    if function is not None and function.type in {"member_expression", "optional_member_expression"}:
-        member = function.child_by_field_name("property")
+    if node.type == "method_invocation":
+        return _field_identifier(node, "name", "method")
+    function = _field_identifier(node, "function", "callee", "calleeExpression")
+    if function:
+        return function
+    for field in ("field", "property", "name"):
+        member = node.child_by_field_name(field)
         if member is not None:
-            return _first_identifier(member)
-    return _first_identifier(function)
+            value = _first_identifier(member)
+            if value:
+                return value
+    return _first_identifier(node)
 
 
 def _import_name(node) -> str | None:
-    source = node.child_by_field_name("source")
+    source = node.child_by_field_name("source") or node.child_by_field_name("path")
     if source is not None:
         return _text(source).strip().strip('"').strip("'") or None
     value = _text(node).strip()
     if node.type == "preproc_include":
         value = value.removeprefix("#include").strip()
         return value.strip('"<> ') or None
-    if node.type == "use_declaration":
+    if node.type in {"use_declaration"}:
         return value.removeprefix("use").rstrip(";").strip() or None
-    if node.type in {"import_declaration", "import_statement"}:
-        return value.removeprefix("import").removeprefix("from").rstrip(";").strip() or None
+    if node.type in {"import_declaration", "import_statement", "import_header"}:
+        return value.removeprefix("import").rstrip(";").strip().strip('"').strip("'") or None
     return value or None
 
 
@@ -137,7 +169,7 @@ def parse_structural_source(
     relationships: list[RelationshipRecord] = []
 
     def visit(node, parent_id: str, parent_kind: str | None = None) -> None:
-        node_kind = declarations.get(node.type)
+        node_kind = _declaration_kind(node, declarations)
         current_parent, current_kind = parent_id, parent_kind
         if node_kind:
             name = _declaration_name(node, node_kind)
@@ -162,7 +194,7 @@ def parse_structural_source(
                 current_parent, current_kind = symbol_id, kind
 
                 def collect_calls(branch) -> None:
-                    if branch is not node and branch.type in declarations:
+                    if branch is not node and _declaration_kind(branch, declarations):
                         return
                     if branch.type in _CALL_TYPES:
                         target = _call_name(branch)
