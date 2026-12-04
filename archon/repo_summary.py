@@ -19,12 +19,16 @@ def summarize_repo(parse_result, max_modules: int = 20, max_classes: int = 15) -
 
     language_counts = getattr(parse_result, "language_counts", {})
     language_parts = [f"Python ({len(mods)} files)"] if mods else []
-    language_parts.extend(f"{name} ({count} files)" for name, count in sorted(language_counts.items()))
+    language_parts.extend(
+        f"{name} ({count} files)" for name, count in sorted(language_counts.items())
+    )
     language_label = ", ".join(language_parts) if language_parts else "No recognized source files"
     generic_count = sum(language_counts.values())
     lines = [
-        f"Languages: {language_label}. {len(mods)} Python modules, {len(funcs)} Python functions, "
-        f"{len(classes)} Python classes, {generic_count} additional source files (generic indexing).",
+        f"Language: Python. Languages detected: {language_label}. "
+        f"{len(mods)} Python modules, {len(funcs)} Python functions, "
+        f"{len(classes)} Python classes, {generic_count} additional source files "
+        "(generic indexing).",
         "Source directories: " + ", ".join(dirs[:8]),
         "Largest modules: " + ", ".join(f"{m.id} ({m.line_count} lines)"
                                         for m in mods_sorted[:max_modules]),
