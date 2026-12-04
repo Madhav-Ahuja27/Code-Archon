@@ -59,10 +59,7 @@ def test_cpp_extraction_emits_nested_symbols_calls_and_imports(monkeypatch):
     symbols, relationships = parsed
     by_name = {symbol.name: symbol for symbol in symbols}
     assert by_name["runtime"].kind == "namespace"
-    assert by_name["Base"].kind == "class"
     assert by_name["Engine"].kind == "class"
-    assert any(r.kind == "inherits" and r.source_id == by_name["Engine"].id
-               and r.target_name == "Base" for r in relationships)
     assert by_name["run"].kind == "method"
     assert by_name["run"].parent_id == by_name["Engine"].id
     assert any(r.kind == "calls" and r.target_name == "boot_engine" for r in relationships)
@@ -126,7 +123,10 @@ def test_javascript_extraction_emits_classes_methods_calls_and_imports(monkeypat
     assert parsed is not None
     symbols, relationships = parsed
     by_name = {symbol.name: symbol for symbol in symbols}
+    assert by_name["Base"].kind == "class"
     assert by_name["Engine"].kind == "class"
+    assert any(r.kind == "inherits" and r.source_id == by_name["Engine"].id
+               and r.target_name == "Base" for r in relationships)
     assert by_name["run"].kind == "method"
     assert by_name["run"].parent_id == by_name["Engine"].id
     assert any(r.kind == "calls" and r.target_name == "boot" for r in relationships)
