@@ -315,7 +315,7 @@ def build_ui(store, parse_result, final, repo, goal, session, mode, out_path) ->
     embedded_data = (json.dumps(data, default=str)
                      .replace("&", "\\u0026")
                      .replace("<", "\\u003c")
-                     .replace(">", "\\u003e")
+                     .replace(">", "\\u003e"))
     html = html.replace("/*__DATA__*/null", embedded_data)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
