@@ -107,8 +107,10 @@ def gather_evidence(
 
     # 2) ripgrep keyword hits (imports/comments dropped, definitions ranked first)
     from archon.tools.search import ripgrep
-    kws = list(dict.fromkeys([t.lower() for t in (extra_terms or [])][:5]
-                             + extract_keywords(task, n=3 + retries)))
+    kws = list(dict.fromkeys(
+        [t.lower() for t in (extra_terms or [])][:5]
+        + extract_keywords(task, n=3 + retries)
+    ))[:5]
     for kw in kws:
         try:
             if harness is not None:
