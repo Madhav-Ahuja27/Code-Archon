@@ -4,16 +4,18 @@
 
 Python continues to use the existing `ast_parser.py` pipeline unchanged.
 
-The first Tree-sitter adapters add structural extraction for:
+The current Tree-sitter adapters add structural extraction for:
 
 - C
 - C++
 - CUDA
 - Rust
+- JavaScript
+- TypeScript
 
 For these languages, the normalized symbol model can contain file, function,
 method, class, struct, enum, trait, impl, namespace, and module records where
-the grammar exposes those declarations. It also extracts include/use imports
+the grammar exposes those declarations. It also extracts include/use/import statements
 and function-call references. A call is linked to a graph node only when a
 same-file declaration name is unambiguous; unresolved references remain in the
 IR rather than being guessed into graph edges.
@@ -42,7 +44,7 @@ repository. On a machine allowed to reach the grammar distribution service,
 pre-download the first language set:
 
 ```powershell
-python -c "from tree_sitter_language_pack import download; print(download(['c', 'cpp', 'cuda', 'rust']))"
+python -c "from tree_sitter_language_pack import download; print(download(['c', 'cpp', 'cuda', 'rust', 'javascript', 'typescript']))"
 ```
 
 To inspect the local parser cache:
