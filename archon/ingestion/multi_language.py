@@ -58,7 +58,7 @@ SKIP_DIRS = {
     ".git", ".hg", ".svn", ".venv", "venv", "__pycache__", "node_modules",
     "build", "dist", "target", "out", ".tox", ".mypy_cache", ".pytest_cache",
     ".next", ".turbo", "vendor", "third_party", "third-party",
-    "site-packages", "coverage", ".idea", ".vscode",
+    "site-packages", "coverage", ".idea", ".vscode", ".cache", "3rdparty", "thirdparty", "external", "generated",
 }
 MAX_FILE_BYTES = 1_000_000
 CHUNK_LINES = 160
