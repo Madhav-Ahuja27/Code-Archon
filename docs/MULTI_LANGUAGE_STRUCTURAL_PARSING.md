@@ -73,9 +73,16 @@ falls back to text indexing for that file.
 
 ## Validation
 
-The structural parser tests use a deterministic fake parser to validate
-nested declaration extraction, method ownership, imports, and call references across C++, JavaScript, Java, Kotlin, and Go
-without requiring network access or a downloaded grammar. Run:
+The default structural parser tests use deterministic fake parser nodes to
+validate extraction without network access. An additional integration test
+uses the actual C++, JavaScript, Java, Kotlin, and Go grammars when those
+grammars are already cached locally; it skips when the optional package or
+grammar cache is unavailable. The Go adapter only emits `struct` and
+`interface` records for matching Go type declarations, not aliases or named
+primitive types.
+
+For real-grammar validation, install the optional extra and prepare the
+grammars as described above, then run:
 
 ```powershell
 python -m pytest tests/phase1/test_structural_parser.py tests/phase1/test_multi_language.py tests/phase1/test_unified_symbols.py tests/phase1/test_unified_graph_dashboard.py -v
