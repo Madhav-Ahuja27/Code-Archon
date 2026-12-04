@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from archon.ingestion.ast_parser import parse_repository
+from archon.ingestion.cross_file_resolver import resolve_unified_relationships
 from archon.ingestion.symbols import normalize_parse_result
 from archon.ingestion.structural_parser import parse_structural_source
 
@@ -139,4 +140,7 @@ def parse_multilanguage_repository(repo_root: Path):
         combined.unified.symbols.extend(structural_symbols)
         combined.unified.relationships.extend(structural_relationships)
 
+    # Resolve only references supported by repository-local import/package
+    # context. Ambiguous and external targets remain unresolved.
+    combined.resolution_counts = resolve_unified_relationships(combined.unified)
     return combined
