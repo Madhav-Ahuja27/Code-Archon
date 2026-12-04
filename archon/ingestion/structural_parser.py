@@ -104,8 +104,10 @@ def _declaration_name(node, kind: str) -> str | None:
         target = node.child_by_field_name("type")
         if target is not None:
             return _text(target).strip() or None
-    declarator = node.child_by_field_name("declarator")
-    return _first_identifier(declarator or node)
+    if kind == "function":
+        declarator = node.child_by_field_name("declarator")
+        return _first_identifier(declarator or node)
+    return None
 
 
 def _call_name(node) -> str | None:
@@ -166,6 +168,7 @@ def parse_structural_source(
         )
     ]
     relationships: list[RelationshipRecord] = []
+
     def visit(node, parent_id: str, parent_kind: str | None = None) -> None:
         node_kind = _DECLARATIONS[language].get(node.type)
         current_parent = parent_id
