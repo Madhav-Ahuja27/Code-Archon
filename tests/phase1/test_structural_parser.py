@@ -197,7 +197,8 @@ def test_kotlin_extraction_emits_classes_functions_calls_and_imports(monkeypatch
 
 
 def test_go_extraction_emits_structs_methods_calls_and_imports(monkeypatch):
-    imported = FakeNode("import_declaration", 'import "fmt"')
+    import_path = FakeNode("interpreted_string_literal", '"fmt"')
+    imported = FakeNode("import_spec", fields={"path": import_path})
     type_name = FakeNode("type_identifier", "Engine")
     struct_type = FakeNode("struct_type")
     type_spec = FakeNode(
