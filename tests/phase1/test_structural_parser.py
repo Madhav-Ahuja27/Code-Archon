@@ -107,7 +107,7 @@ def test_javascript_extraction_emits_classes_methods_calls_and_imports(monkeypat
 
     parsed = parse_structural_source(
         path="src/engine.js", language="JavaScript",
-        source='import { boot } from "./engine.js";\\nclass Engine { run() { engine.boot(); } }',
+        source='import { boot } from "./engine.js";\nclass Engine { run() { engine.boot(); } }',
     )
 
     assert parsed is not None
@@ -150,7 +150,7 @@ def test_java_extraction_emits_types_methods_calls_and_imports(monkeypatch):
 
     parsed = parse_structural_source(
         path="src/Engine.java", language="Java",
-        source="import java.util.List;\\nclass Engine { void launch() {} }",
+        source="import java.util.List;\nclass Engine { void launch() {} }",
     )
 
     assert parsed is not None
@@ -183,7 +183,7 @@ def test_kotlin_extraction_emits_classes_functions_calls_and_imports(monkeypatch
 
     parsed = parse_structural_source(
         path="src/Engine.kt", language="Kotlin",
-        source="import kotlin.collections.List\\nclass Engine { fun launch() {} }",
+        source="import kotlin.collections.List\nclass Engine { fun launch() {} }",
     )
 
     assert parsed is not None
@@ -229,7 +229,7 @@ def test_go_extraction_emits_structs_methods_calls_and_imports(monkeypatch):
 
     parsed = parse_structural_source(
         path="engine.go", language="Go",
-        source='import "fmt"\\ntype Engine struct {}\\nfunc (e Engine) Start() {}',
+        source='import "fmt"\ntype Engine struct {}\nfunc (e Engine) Start() {}',
     )
 
     assert parsed is not None
@@ -252,27 +252,27 @@ import pytest
     [
         (
             "C++", "cpp", "engine.cpp",
-            '#include "engine.hpp"\\nclass Engine { public: void run() { boot(); } };',
+            '#include "engine.hpp"\nclass Engine { public: void run() { boot(); } };',
             {"Engine", "run"},
         ),
         (
             "JavaScript", "javascript", "engine.js",
-            'import { boot } from "./boot.js";\\nclass Engine { run() { boot(); } }\\nfunction start() {}',
+            'import { boot } from "./boot.js";\nclass Engine { run() { boot(); } }\nfunction start() {}',
             {"Engine", "run", "start"},
         ),
         (
             "Java", "java", "Engine.java",
-            'import java.util.List;\\nclass Engine { void run() { start(); } }',
+            'import java.util.List;\nclass Engine { void run() { start(); } }',
             {"Engine", "run"},
         ),
         (
             "Kotlin", "kotlin", "Engine.kt",
-            'import kotlin.collections.List\\nclass Engine { fun run() { start() } }',
+            'import kotlin.collections.List\nclass Engine { fun run() { start() } }',
             {"Engine", "run"},
         ),
         (
             "Go", "go", "engine.go",
-            'package engine\\nimport "fmt"\\ntype Engine struct {}\\nfunc (e Engine) Run() { fmt.Println("ok") }',
+            'package engine\nimport "fmt"\ntype Engine struct {}\nfunc (e Engine) Run() { fmt.Println("ok") }',
             {"Engine", "Run"},
         ),
     ],
